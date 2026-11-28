@@ -90,7 +90,7 @@ jobs:
           cmp packages/xros-cli/xros profile/airootfs/usr/local/bin/xros
           cmp packages/xros-installer/xros-install-gui profile/airootfs/usr/local/bin/xros-install-gui
           ./scripts/xros-diagnose.sh > /tmp/diag.log 2>&1 || true
-          grep -E "xros-install-gui|A-05|sha256|Итого" /tmp/diag.log | head -30
+          grep -E "xros-install-gui|A-05|sha256|Итого|FAIL" /tmp/diag.log | head -40
 
       - name: Commit and push if changed
         run: |
