@@ -50,6 +50,8 @@ jobs:
     container: archlinux:latest
     steps:
       - uses: actions/checkout@v5
+      - name: Configure git safe.directory
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Normalize profile permissions (checkout umask 0002)
         run: |
           chmod -R g-w profile/airootfs
