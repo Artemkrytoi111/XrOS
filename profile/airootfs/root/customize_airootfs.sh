@@ -60,7 +60,7 @@ rm -rf /etc/systemd/system/getty@tty1.service.d
 # Живой пользователь xros.
 useradd -m -G wheel,audio,video,optical,storage,render -s /bin/bash xros
 passwd -l xros || true
-echo "xros ALL=(root) NOPASSWD: /usr/local/bin/xros-installer-launcher" > /etc/sudoers.d/live-xros
+echo "xros ALL=(root) NOPASSWD: /usr/local/bin/xros-installer-launcher diamond, /usr/local/bin/xros-installer-launcher rust" > /etc/sudoers.d/live-xros
 chmod 440 /etc/sudoers.d/live-xros
 
 # Обои и тёмная тема KDE для живого пользователя.

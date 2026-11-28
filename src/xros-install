@@ -1098,6 +1098,10 @@ if [[ -n "$NONINTERACTIVE" ]]; then
   [[ -n "$USERNAME" ]] || USERNAME="xros"
   # useradd не принимает имя, начинающееся с цифры.
   [[ "$USERNAME" =~ ^[a-z_][a-z0-9_]*$ ]] || USERNAME="u$USERNAME"
+  # useradd не создаёт имя длиннее 32 символов — отклоняем до
+  # разметки, а не после стирания диска (проверка после префикса
+  # "u": он сам добавляет символ).
+  [[ ${#USERNAME} -le 32 ]] || { say "ОШИБКА: имя пользователя длиннее 32 символов — выберите короче"; exit 1; }
   # A-31: зарезервированное имя — жёсткий стоп до разметки.
   if xros_reserved_user "$USERNAME"; then say "ОШИБКА: имя пользователя '$USERNAME' зарезервировано системой (системный пользователь) — выберите другое"; exit 1; fi
   [[ -n "${HOSTNAME:-}" ]] || HOSTNAME="xros-os"
@@ -1258,6 +1262,12 @@ else
     [[ -n "$USERNAME" ]] || USERNAME="xros"
     # useradd не принимает имя, начинающееся с цифры.
     [[ "$USERNAME" =~ ^[a-z_][a-z0-9_]*$ ]] || USERNAME="u$USERNAME"
+    # useradd не создаёт имя длиннее 32 символов — переспрашиваем,
+    # а не падаем после стирания диска.
+    if [[ ${#USERNAME} -gt 32 ]]; then
+      dialog --backtitle "$BACKTITLE" --title "$TITLE" --msgbox "Имя пользователя не длиннее 32 символов. Выберите короче." 8 55
+      continue
+    fi
     if xros_reserved_user "$USERNAME"; then
       dialog --backtitle "$BACKTITLE" --title "$TITLE" --msgbox "Имя '$USERNAME' зарезервировано системой (системный пользователь). Выберите другое имя." 8 55
       continue

@@ -308,6 +308,10 @@ impl App {
                 self.sel.username.trim()
             ));
         }
+        // useradd не создаёт имя длиннее 32 символов — до разметки.
+        if self.sel.username.trim().len() > 32 {
+            return Err("Имя пользователя — не длиннее 32 символов.".into());
+        }
         if self.sel.userpass.is_empty() {
             return Err("Введите пароль.".into());
         }
