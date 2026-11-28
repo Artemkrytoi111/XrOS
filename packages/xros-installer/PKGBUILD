@@ -27,7 +27,7 @@ source=('xros-install'
         'xros-install-gui'
          'xros-installer-launcher')
 sha256sums=('29048606d9f7d497304290df2fc6b973723fbfe6db31c6285e7eac6abdf75d54'
-            '2dec99375be30fde48b43d5a9c83de48acae807f023c48cfce733f561dd4da02'
+            'd6d8b0b965330cd06004ed0ca074169bda66648cd3ae2c1ec622f600f13128f9'
              '4ed65ac1a2a9cb2fa173a55f2671db55eb392655e1e09bd15da615640102aee3')
 # Diamond (каталог, НЕ в source=): makepkg не умеет каталог как источник
 # («not found in the build directory») — staged-каталог лежит рядом
