@@ -50,10 +50,11 @@ ARTIFACTS=(
   "xros-sources.manifest"
 )
 
-# Три места, где хранится fingerprint.
+# Одно место, где хранится fingerprint как значение: xros-gpg.conf.
+# В обоих pacman.conf FPR есть только внутри комментария A-04 (он уже
+# называет новый ключ) — sed по OLD_FPR там no-op, поэтому из списка
+# они убраны (P1-14).
 FPR_FILES=(
-  "${REPO_ROOT}/profile/pacman.conf"
-  "${REPO_ROOT}/profile/airootfs/etc/pacman.conf"
   "${REPO_ROOT}/profile/airootfs/usr/share/xros/xros-gpg.conf"
 )
 
@@ -101,10 +102,41 @@ rollback() {
   if [[ "$ROLLBACK_NEEDED" == "1" ]]; then
     log "СБОЙ (код $rc) — автоматический откат из бэкапа ${BACKUP}"
     echo "СБОЙ (код $rc) — откат" >> "$JOURNAL"
-    cp -a "${BACKUP}/." "${REPO_DIR}/" 2>/dev/null || true
-    cp -a "${BACKUP}/snapshot/." "${SNAP_DIR}/" 2>/dev/null || true
-    cp -a "${BACKUP}/pubkey/." "${REPO_ROOT}/xros-gpg-prod/" 2>/dev/null || true
-    log "Откат завершён. Проверьте состояние вручную."
+    local rb_fail=0
+    # Восстанавливаем каждый файл на СВОЁ место, а не весь каталог
+    # бэкапа целиком: иначе SHA256SUMS и подкаталоги бэкапа (snapshot/,
+    # pubkey/, configs/) попадают в репозиторий.
+    local f i
+    for f in "${ARTIFACTS[@]}"; do
+      cp -a "${BACKUP}/${f}.sig" "${REPO_DIR}/${f}.sig" || rb_fail=1
+      cp -a "${BACKUP}/snapshot/${f}.sig" "${SNAP_DIR}/${f}.sig" || rb_fail=1
+    done
+    # Алиасы БД — только если были в бэкапе.
+    for f in xros.db.sig xros.files.sig; do
+      if [[ -f "${BACKUP}/${f}" ]]; then cp -a "${BACKUP}/${f}" "${REPO_DIR}/${f}" || rb_fail=1; fi
+      if [[ -f "${BACKUP}/snapshot/${f}" ]]; then cp -a "${BACKUP}/snapshot/${f}" "${SNAP_DIR}/${f}" || rb_fail=1; fi
+    done
+    # Публичные ключи — каждый на своё место (по индексу: у обеих копий
+    # одно имя файла). Копия, которой не было на момент бэкапа (маркер
+    # .absent), удаляется — иначе после отката останется новый ключ.
+    for i in "${!PUBKEY_FILES[@]}"; do
+      if [[ -f "${BACKUP}/pubkey/${i}-xros-public.key" ]]; then
+        cp -a "${BACKUP}/pubkey/${i}-xros-public.key" "${PUBKEY_FILES[$i]}" || rb_fail=1
+      elif [[ -f "${BACKUP}/pubkey/${i}.absent" ]]; then
+        rm -f "${PUBKEY_FILES[$i]}" || rb_fail=1
+      fi
+    done
+    # Конфиги с FPR — каждый на своё место.
+    for i in "${!FPR_FILES[@]}"; do
+      if [[ -f "${BACKUP}/configs/${i}-$(basename "${FPR_FILES[$i]}")" ]]; then
+        cp -a "${BACKUP}/configs/${i}-$(basename "${FPR_FILES[$i]}")" "${FPR_FILES[$i]}" || rb_fail=1
+      fi
+    done
+    if [[ "$rb_fail" -eq 0 ]]; then
+      log "Откат завершён. Проверьте состояние вручную."
+    else
+      log "ОТКАТ НЕПОЛНЫЙ — часть файлов не восстановлена, проверьте вручную!"
+    fi
     echo "Откат завершён: $(date -Is)" >> "$JOURNAL"
   fi
   exit "$rc"
@@ -122,14 +154,30 @@ cp -a "${REPO_DIR}/xros.db.sig" "${BACKUP}/" 2>/dev/null || true
 cp -a "${REPO_DIR}/xros.files.sig" "${BACKUP}/" 2>/dev/null || true
 cp -a "${SNAP_DIR}/xros.db.sig" "${BACKUP}/snapshot/" 2>/dev/null || true
 cp -a "${SNAP_DIR}/xros.files.sig" "${BACKUP}/snapshot/" 2>/dev/null || true
-for f in "${PUBKEY_FILES[@]}"; do cp -a "$f" "${BACKUP}/pubkey/" || fail "backup: нет $f"; done
-for f in "${FPR_FILES[@]}"; do cp -a "$f" "${BACKUP}/configs/" || fail "backup: нет $f"; done
+# Публичные ключи — бэкап по индексу: у обеих копий одно имя файла
+# (xros-public.key), вторая перезаписала бы первую. Копии может не
+# быть (airootfs — gitignored артефакт сборки): отсутствие помечаем
+# маркером .absent и не падаем — откат удалит созданную копию.
+for i in "${!PUBKEY_FILES[@]}"; do
+  if [[ -f "${PUBKEY_FILES[$i]}" ]]; then
+    cp -a "${PUBKEY_FILES[$i]}" "${BACKUP}/pubkey/${i}-xros-public.key" || fail "backup: ${PUBKEY_FILES[$i]}"
+  else
+    touch "${BACKUP}/pubkey/${i}.absent"
+    log "backup: ${PUBKEY_FILES[$i]} отсутствует — отмечено маркером .absent"
+  fi
+done
+# Конфиги с FPR — тоже по индексу (имена могут совпадать).
+for i in "${!FPR_FILES[@]}"; do
+  cp -a "${FPR_FILES[$i]}" "${BACKUP}/configs/${i}-$(basename "${FPR_FILES[$i]}")" || fail "backup: нет ${FPR_FILES[$i]}"
+done
 (
   cd "$BACKUP" || exit
   mapfile -d '' files < <(find . -type f ! -name SHA256SUMS -print0 | sort -z)
   sha256sum "${files[@]}" > SHA256SUMS
 )
-sha256sum -c "${BACKUP}/SHA256SUMS" >/dev/null || fail "backup: проверка SHA256SUMS не прошла"
+# Самопроверка — из каталога бэкапа: записи SHA256SUMS относительные
+# (./...), из чужого cwd проверка всегда падала бы.
+(cd "$BACKUP" && sha256sum -c SHA256SUMS) >/dev/null || fail "backup: проверка SHA256SUMS не прошла"
 log "Backup создан: ${BACKUP} (SHA256SUMS OK)"
 echo "Backup: ${BACKUP}" >> "$JOURNAL"
 
@@ -152,17 +200,25 @@ log "Этап 3: гейт верификации кандидата"
 TMPG="$(mktemp -d)"; chmod 700 "$TMPG"
 gpg --batch --homedir "$TMPG" --import "${CANDIDATE}/xros-public-new.key" >/dev/null 2>&1 \
   || fail "гейт: импорт нового публичного ключа не удался"
-IMPORTED_FPR="$(gpg --batch --homedir "$TMPG" --show-keys --with-colons "${CANDIDATE}/xros-public-new.key" 2>/dev/null | awk -F: '$1 == "fpr" {print $10}')"
+IMPORTED_FPR="$(gpg --batch --homedir "$TMPG" --show-keys --with-colons "${CANDIDATE}/xros-public-new.key" 2>/dev/null | awk -F: '$1 == "fpr" {print $10; exit}')"
 [[ "$IMPORTED_FPR" == "$NEW_FPR" ]] || fail "гейт: FPR импортированного ключа ($IMPORTED_FPR) != $NEW_FPR"
 for f in "${ARTIFACTS[@]}"; do
   # Проверка подписи во временном keyring, только новым ключом.
+  # VALIDSIG: первое поле — ключ-подписант (subkey), ПОСЛЕДНЕЕ —
+  # primary (master). Сверяем master как последнее поле: подходит
+  # и подпись subkey, и подпись самим master.
   OUT="$(gpg --batch --homedir "$TMPG" --status-fd 1 --verify "${CANDIDATE}/${f}.sig" "${REPO_DIR}/${f}" 2>/dev/null)"
-  echo "$OUT" | grep -q "VALIDSIG ${NEW_FPR}" || fail "гейт: ${f}.sig — нет VALIDSIG новым ключом"
-  # Отсутствие подписи старым ключом.
-  echo "$OUT" | grep -q "VALIDSIG ${OLD_FPR}" && fail "гейт: ${f}.sig — подпись СТАРЫМ ключом"
-  # SHA-256 артефакта не изменился (сверка с эталоном Фазы 2 — файл в репозитории).
+  echo "$OUT" | grep -q "VALIDSIG.* ${NEW_FPR}$" || fail "гейт: ${f}.sig — нет VALIDSIG новым ключом"
+  # Отсутствие подписи старым ключом (тоже по primary: подпись могла
+  # быть сделана старым signing subkey).
+  echo "$OUT" | grep -q "VALIDSIG.* ${OLD_FPR}$" && fail "гейт: ${f}.sig — подпись СТАРЫМ ключом"
+  # SHA-256 артефакта не изменился (сверка с эталоном Фазы 2 —
+  # scripts/xros-migrate-artifacts.sha256 в репозитории; при
+  # пересборке пакетов эталон обновляется, иначе гейт падает).
   log "  ${f}: VALIDSIG новым ключом OK"
 done
+(cd "$REPO_DIR" && sha256sum -c "${REPO_ROOT}/scripts/xros-migrate-artifacts.sha256" >/dev/null) \
+  || fail "гейт: артефакты не совпадают с эталоном scripts/xros-migrate-artifacts.sha256"
 rm -rf "$TMPG"
 log "Гейт пройден: 7/7 VALIDSIG новым ключом, 0 старых подписей"
 echo "Гейт: 7/7 VALIDSIG новым ключом" >> "$JOURNAL"
@@ -194,8 +250,10 @@ echo "Замена выполнена: $(date -Is)" >> "$JOURNAL"
 # --- Этап 5: пост-гейт (проверка результата; сбой → автоматический откат) ---
 log "Этап 5: пост-гейт"
 diff -r "${REPO_DIR}" "${SNAP_DIR}" >/dev/null || fail "пост-гейт: репозиторий != snapshot"
-grep -q "$NEW_FPR" "${FPR_FILES[@]}" || fail "пост-гейт: новый FPR не во всех конфигах"
-grep -q "$OLD_FPR" "${FPR_FILES[@]}" && fail "пост-гейт: старый FPR остался в конфигах"
+# grep по списку файлов вернул бы 0, если совпал ХОТЯ БЫ один, —
+# проверяем каждый файл отдельно.
+for f in "${FPR_FILES[@]}"; do grep -q "$NEW_FPR" "$f" || fail "пост-гейт: новый FPR не в $f"; done
+for f in "${FPR_FILES[@]}"; do grep -q "$OLD_FPR" "$f" && fail "пост-гейт: старый FPR остался в $f"; done
 log "Пост-гейт пройден: repo == snapshot, FPR новый везде"
 echo "Пост-гейт: PASS" >> "$JOURNAL"
 
@@ -204,8 +262,7 @@ ROLLBACK_NEEDED=0
 trap - EXIT
 log "Миграция завершена. Дальнейшие проверки (вне скрипта):"
 log "  - scripts/verify-repo-signatures.sh"
-log "  - scripts/xros-diagnose.sh (ожидается PASS=306 FAIL=0)"
-log "  - полный набор тестов (ожидается 919/0/7)"
+log "  - scripts/xros-diagnose.sh (ожидается PASS=310 FAIL=0 SKIP=13)"
 log "  - pacman -Sy сценарий B + установка пакета новым ключом"
 log "  - гейт автообновления (xros_xros_repo_signed)"
 log "Журнал: ${JOURNAL}"
