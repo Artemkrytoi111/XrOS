@@ -23,7 +23,9 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Install git before checkout
-        run: pacman -Sy --noconfirm git
+        run: pacman -Sy --noconfirm git diffutils
+        # diffutils: шаг синхронизации снимка сверяет repo/ и снапшот через diff -r;
+        # в минимальном archlinux:latest diff нет (не входит в base).
 
       - name: Checkout
         uses: actions/checkout@v5
