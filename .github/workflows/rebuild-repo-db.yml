@@ -73,6 +73,16 @@ jobs:
           diff -r repo/xros/os/x86_64 "$REPO_SNAP/xros/os/x86_64" \
             && echo "snapshot == repo/"
 
+      - name: Normalize profile permissions (checkout umask 0002)
+        run: |
+          chmod -R g-w profile/airootfs
+          chmod 750 profile/airootfs/root
+      - name: Install diagnose deps
+        run: pacman -Sy --noconfirm base-devel python shellcheck rust grub python-pillow
+      - name: Fetch Rust dependencies (diagnose runs cargo --offline)
+        run: |
+          cargo fetch --manifest-path src/xros-cli/Cargo.toml
+          cargo fetch --manifest-path src/xros-install-gui-rs/Cargo.toml
       - name: Verify sync and diagnose
         run: |
           ./scripts/xros-diagnose.sh > /tmp/diag.log 2>&1 || true
