@@ -4,14 +4,14 @@ set -euo pipefail
 case "${1:-}" in
   diamond)
     shift
-    exec /usr/local/bin/xros-installer-diamond "$@"
+    exec /usr/local/bin/xros-installer-diamond
     ;;
   rust)
     shift
-    exec /usr/local/bin/xros-install-gui "$@"
+    exec /usr/local/bin/xros-install-gui
     ;;
   *)
-    echo "Usage: xros-installer-launcher {diamond|rust} [args...]" >&2
+    echo "Usage: xros-installer-launcher {diamond|rust}" >&2
     exit 2
     ;;
 esac
