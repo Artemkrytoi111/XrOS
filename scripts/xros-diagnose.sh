@@ -360,7 +360,7 @@ fi
 # 13б. БД репозитория: 4 пакета.
 if [[ -f repo/xros/os/x86_64/xros.db.tar.gz ]]; then
   n=$(tar tzf repo/xros/os/x86_64/xros.db.tar.gz 2>/dev/null | grep -c '/$' || true)
-  if [[ "$n" -eq 4 ]]; then ok "repo DB: 4 пакета"; else bad "repo DB: пакетов $n, ожидалось 4"; fi
+  if [[ "$n" -eq 5 ]]; then ok "repo DB: 5 пакетов"; else bad "repo DB: пакетов $n, ожидалось 5"; fi
 else
   bad "нет repo/xros/os/x86_64/xros.db.tar.gz"
 fi
@@ -796,7 +796,7 @@ fi
 # совпадает с тем, что ставит package() текущего PKGBUILD, —
 # расхождение означает, что пакет в repo/ устарел и нужна
 # пересборка (makepkg + repo-add).
-for p in xros-cli xros-installer xros-welcome xros-branding; do
+for p in xros-cli xros-installer xros-welcome xros-branding xros-keyring; do
   # SC2154: source[] определяется только после source ./PKGBUILD в subshell.
   # shellcheck disable=SC2154
   if (cd "packages/$p" && source ./PKGBUILD >/dev/null 2>&1 && for s in "${source[@]}"; do [[ -f "$s" ]] || exit 1; done); then
@@ -807,7 +807,7 @@ for p in xros-cli xros-installer xros-welcome xros-branding; do
 done
 files_tmp=$(mktemp -d)
 tar xzf repo/xros/os/x86_64/xros.files.tar.gz -C "$files_tmp" 2>/dev/null
-for p in xros-cli xros-installer xros-welcome xros-branding; do
+for p in xros-cli xros-installer xros-welcome xros-branding xros-keyring; do
   db_files=$(ls -d "$files_tmp/$p"-*/files 2>/dev/null | head -1)
   if [[ -z "$db_files" ]]; then bad "repo DB: нет списка файлов $p"; continue; fi
   db_list=$(grep -v '^%FILES%$' "$db_files" | grep -v '/$' | sort)
@@ -1101,7 +1101,7 @@ fi
 
 # 20й. Репозиторий: 4 собранных пакета в repo/ (плюс БД — см. §13).
 n_repo_pkg=$(ls repo/xros/os/x86_64/*.pkg.tar.zst 2>/dev/null | wc -l)
-if [[ "$n_repo_pkg" -eq 4 ]]; then ok "repo: 4 .pkg.tar.zst"; else bad "repo: пакетов $n_repo_pkg, ожидалось 4"; fi
+if [[ "$n_repo_pkg" -eq 5 ]]; then ok "repo: 5 .pkg.tar.zst"; else bad "repo: пакетов $n_repo_pkg, ожидалось 5"; fi
 
 # 20к. Безопасность: тест ЗАПУСКАЕТСЯ; пароли не попадают в логи.
 if [[ -x scripts/tests/test-installer-security.sh ]]; then
