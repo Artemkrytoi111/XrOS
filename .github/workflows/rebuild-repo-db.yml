@@ -1,0 +1,88 @@
+name: rebuild-repo-db
+
+# Пересборка базы локального репозитория (repo-add) после обновления пакетов.
+# Что делает: копирует свежие пакеты из packages/ в repo/xros/os/x86_64
+# (зеркало build.sh fixed10: репозиторий не должен отставать от ISO на
+# версию), запускает repo-add, синхронизирует снимок в airootfs (зеркало
+# build.sh, шаг 8) и коммитит результат.
+# Подписи НЕ трогает: БД и пакеты переподписываются офлайн владельцем
+# (скрипт xros-migrate-production-key.sh) — после repo-add старые .sig
+# БД недействительны, как и все текущие подписи старого ключа.
+# Запуск: вручную через workflow_dispatch. Коммит делает
+# github-actions[bot] через GITHUB_TOKEN — CI на него не запускается.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  rebuild-db:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install git before checkout
+        run: pacman -Sy --noconfirm git
+
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Configure git and renormalize
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add --renormalize .
+
+      - name: Refresh repo packages from packages/
+        run: |
+          # Зеркало build.sh fixed10, но без удаления старых пакетов из
+          # packages/ (там они — артефакты сборки). Выбор свежего пакета —
+          # по версии (sort -V), а не по mtime: ls -t ловил несвежий пакет
+          # (см. A-05, коммит 740470b).
+          for pkg in xros-cli xros-installer xros-welcome xros-branding; do
+            rm -f "repo/xros/os/x86_64/$pkg"-*.pkg.tar.zst
+            newest=$(ls "packages/$pkg"/*.pkg.tar.zst | sort -V | tail -1)
+            echo "$pkg -> $newest"
+            cp "$newest" repo/xros/os/x86_64/
+            chmod 644 "repo/xros/os/x86_64/$(basename "$newest")"
+          done
+          # Сирота: подпись удалённого пакета xros-cli 1.0-1.
+          rm -f repo/xros/os/x86_64/xros-cli-1.0-1-x86_64.pkg.tar.zst.sig
+          ls -la repo/xros/os/x86_64/*.pkg.tar.zst
+
+      - name: Rebuild repo DB with repo-add
+        run: |
+          cd repo/xros/os/x86_64
+          repo-add xros.db.tar.gz *.pkg.tar.zst
+          echo "DB packages:"
+          tar tzf xros.db.tar.gz | grep '/$'
+
+      - name: Sync repo snapshot in airootfs
+        run: |
+          # Зеркало build.sh, шаг 8.
+          REPO_SNAP="profile/airootfs/usr/share/xros/repo"
+          rm -rf -- "$REPO_SNAP"
+          mkdir -p "$REPO_SNAP"
+          cp -a --no-preserve=ownership repo/xros "$REPO_SNAP/"
+          [[ -f "$REPO_SNAP/xros/os/x86_64/xros.db.tar.gz" ]] \
+            || { echo "snapshot has no xros.db.tar.gz"; exit 1; }
+          diff -r repo/xros/os/x86_64 "$REPO_SNAP/xros/os/x86_64" \
+            && echo "snapshot == repo/"
+
+      - name: Verify sync and diagnose
+        run: |
+          ./scripts/xros-diagnose.sh > /tmp/diag.log 2>&1 || true
+          grep -E "repo:|Итого|FAIL" /tmp/diag.log | head -40
+
+      - name: Commit and push if changed
+        run: |
+          git status --porcelain
+          git add -f repo/xros/os/x86_64 profile/airootfs/usr/share/xros/repo
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore: refresh repo packages and rebuild DB (repo-add)"
+            git push
+          fi
