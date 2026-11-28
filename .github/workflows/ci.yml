@@ -55,7 +55,9 @@ jobs:
           chmod -R g-w profile/airootfs
           chmod 750 profile/airootfs/root
       - name: Install diagnose deps
-        run: pacman -Sy --noconfirm base-devel python shellcheck rust grub python-pillow
+        run: pacman -Sy --noconfirm base-devel python shellcheck rust grub python-pillow git
+      - name: Configure git safe.directory
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Fetch Rust dependencies (diagnose runs cargo --offline)
         run: |
           cargo fetch --manifest-path src/xros-cli/Cargo.toml

@@ -17,6 +17,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Normalize profile permissions (checkout umask 0002)
+        run: |
+          chmod -R g-w profile/airootfs
+          chmod 750 profile/airootfs/root
+
       - name: Install build tools
         run: pacman -Sy --noconfirm base-devel rust git python
 
@@ -91,6 +96,16 @@ jobs:
           cmp packages/xros-installer/xros-install-gui profile/airootfs/usr/local/bin/xros-install-gui
           ./scripts/xros-diagnose.sh > /tmp/diag.log 2>&1 || true
           grep -E "xros-install-gui|A-05|sha256|Итого|FAIL" /tmp/diag.log | head -40
+          # Гейт (P1-8): diagnose обязан завершиться, а FAIL допустим
+          # только из-за устаревших зафиксированных хэшей пакетов —
+          # их обновляет отдельный коммит после пересборки. Любой
+          # другой FAIL останавливает публикацию бинарей.
+          grep -q '^Итого:' /tmp/diag.log || { echo "build-binaries: diagnose не завершился (нет строки Итого)" >&2; exit 1; }
+          if grep '^FAIL' /tmp/diag.log | grep -vq 'sha256 не совпадает с зафиксированным'; then
+            echo "build-binaries: diagnose нашёл FAIL помимо устаревших хэшей пакетов" >&2
+            grep '^FAIL' /tmp/diag.log >&2
+            exit 1
+          fi
 
       - name: Commit and push if changed
         run: |
