@@ -75,7 +75,8 @@ usage() {
   --force          перегенерировать BIOS El Torito, даже если он уже есть
   --label LABEL    метка тома ISO и поиска в early-config (по умолчанию:
                    метка входного ISO; если её нет — XROS_202611)
-  --work-dir DIR   рабочий каталог (по умолчанию mktemp в /tmp)
+  --work-dir DIR   рабочий каталог (по умолчанию mktemp в /tmp;
+                   указанный каталог никогда не удаляется)
   --keep-work      не удалять рабочий каталог
   --in-rootfs      (внутренний флаг) выполнять работу внутри rootfs
 EOF
@@ -163,12 +164,19 @@ else
 fi
 [[ -n "$OUT_ISO" ]] && [[ "$OUT_ISO" != "$ISO_ABS" ]] || [[ "$IN_PLACE" -eq 1 ]] || die "выход совпадает со входом без --in-place"
 if [[ -n "$WORK_DIR" ]]; then
+    # Каталог пользователя НЕ удаляется никогда: --work-dir /xros/profile
+    # (или /xros/out, /xros/scripts) стирал бы проект. Отказываемся,
+    # если там уже что-то есть, — очистка указанного каталога забота
+    # вызывающего, а не этого скрипта.
+    if [[ -e "$WORK_DIR" && -n "$(ls -A "$WORK_DIR" 2>/dev/null)" ]]; then
+        die "--work-dir $WORK_DIR непустой — укажите пустой каталог"
+    fi
     WORK="$WORK_DIR"
     mkdir -p "$WORK"
 else
     WORK="$(mktemp -d /tmp/xros-postprocess.XXXXXX)"
+    [[ "$KEEP_WORK" -eq 0 ]] && trap 'rm -rf "$WORK"' EXIT
 fi
-[[ "$KEEP_WORK" -eq 0 ]] && trap 'rm -rf "$WORK"' EXIT
 if [[ "$IN_PLACE" -eq 1 ]]; then
     OUT_ISO="$WORK/hybrid.iso"
 fi
