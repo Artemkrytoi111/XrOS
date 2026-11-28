@@ -1146,10 +1146,12 @@ gui_sha=$(sha256sum packages/xros-installer/xros-install-gui 2>/dev/null | cut -
 # 28.11.2026: пересборка build-binaries #11 — с 213928d0… (зафиксирован
 # в c24ae69, бинарь в пакете отсутствовал) на 96df68ea…; CLI с 9c67cfdc…
 # (10.11.2026) на 66ea4b96… (новый тулчейн в контейнере сборки).
-if [[ "$gui_sha" == "96df68ea45f1a6f420735f562e9ff73492c8ad5def5e13704b7b0cbb914a4106" ]]; then
-  ok "xros-install-gui (пакет): sha256 96df68ea… (пересобран из актуальных исходников)"
+# 28.11.2026: пересборка build-binaries #13 (P1-4: stderr через pipe) —
+# GUI с 96df68ea… на 2dec9937…; CLI не менялся (66ea4b96…).
+if [[ "$gui_sha" == "2dec99375be30fde48b43d5a9c83de48acae807f023c48cfce733f561dd4da02" ]]; then
+  ok "xros-install-gui (пакет): sha256 2dec9937… (пересобран из актуальных исходников)"
 else
-  bad "xros-install-gui (пакет): sha256 не совпадает с зафиксированным 96df68ea…"
+  bad "xros-install-gui (пакет): sha256 не совпадает с зафиксированным 2dec9937…"
 fi
 cli_sha=$(sha256sum packages/xros-cli/xros 2>/dev/null | cut -d' ' -f1)
 if [[ "$cli_sha" == "66ea4b964df6245b745ac95d8e10c8a98bde2ea8d18b6f50dfc052ec5c7aa9ae" ]]; then
