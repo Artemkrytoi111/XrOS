@@ -1148,10 +1148,12 @@ gui_sha=$(sha256sum packages/xros-installer/xros-install-gui 2>/dev/null | cut -
 # (10.11.2026) на 66ea4b96… (новый тулчейн в контейнере сборки).
 # 28.11.2026: пересборка build-binaries #13 (P1-4: stderr через pipe) —
 # GUI с 96df68ea… на 2dec9937…; CLI не менялся (66ea4b96…).
-if [[ "$gui_sha" == "2dec99375be30fde48b43d5a9c83de48acae807f023c48cfce733f561dd4da02" ]]; then
-  ok "xros-install-gui (пакет): sha256 2dec9937… (пересобран из актуальных исходников)"
+# 28.11.2026: пересборка build-binaries #15 (P1-6: лимит имени в Rust GUI) —
+# GUI с 2dec9937… на d6d8b0b9…; CLI не менялся (66ea4b96…).
+if [[ "$gui_sha" == "d6d8b0b965330cd06004ed0ca074169bda66648cd3ae2c1ec622f600f13128f9" ]]; then
+  ok "xros-install-gui (пакет): sha256 d6d8b0b9… (пересобран из актуальных исходников)"
 else
-  bad "xros-install-gui (пакет): sha256 не совпадает с зафиксированным 2dec9937…"
+  bad "xros-install-gui (пакет): sha256 не совпадает с зафиксированным d6d8b0b9…"
 fi
 cli_sha=$(sha256sum packages/xros-cli/xros 2>/dev/null | cut -d' ' -f1)
 if [[ "$cli_sha" == "66ea4b964df6245b745ac95d8e10c8a98bde2ea8d18b6f50dfc052ec5c7aa9ae" ]]; then
