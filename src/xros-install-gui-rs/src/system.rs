@@ -6,19 +6,20 @@ use std::time::{Duration, Instant};
 
 // Блокирующее устройство может не отвечать (умирающий диск, USB без
 // питания, зависший RAID): без таймаута Command::output() держал бы
-// UI-поток бесконечно. stderr уводится в файл, чтобы EOF на stdout
-// не зависел от внуков, унаследовавших дескриптор.
+// UI-поток бесконечно. stderr — в pipe, а не во временный файл:
+// предсказуемое имя в /tmp от root-процесса + File::create
+// (O_TRUNC по симлинку) позволяли усечь произвольный файл.
+// stderr читается после завершения процесса, как и stdout:
+// вывод команд диагностики мал, а таймаут ограничивает ожидание.
 const CMD_TIMEOUT: Duration = Duration::from_secs(5);
 
 fn run_timeout(args: &[&str]) -> Option<std::process::Output> {
     use std::io::Read;
-    let tmp = std::env::temp_dir().join(format!("xros-gui-cmd-{}.err", std::process::id()));
-    let err_file = std::fs::File::create(&tmp).ok()?;
     let mut child = Command::new(args[0])
         .args(&args[1..])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::from(err_file))
+        .stderr(Stdio::piped())
         .spawn()
         .ok()?;
     let deadline = Instant::now() + CMD_TIMEOUT;
@@ -31,7 +32,6 @@ fn run_timeout(args: &[&str]) -> Option<std::process::Output> {
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
-                let _ = std::fs::remove_file(&tmp);
                 return None;
             }
         }
@@ -40,8 +40,10 @@ fn run_timeout(args: &[&str]) -> Option<std::process::Output> {
     if let Some(mut so) = child.stdout.take() {
         let _ = so.read_to_end(&mut out);
     }
-    let err = std::fs::read(&tmp).unwrap_or_default();
-    let _ = std::fs::remove_file(&tmp);
+    let mut err = Vec::new();
+    if let Some(mut se) = child.stderr.take() {
+        let _ = se.read_to_end(&mut err);
+    }
     Some(std::process::Output { status, stdout: out, stderr: err })
 }
 
@@ -406,6 +408,22 @@ mod tests {
         assert!(!line_blocked(" part"));
         assert!(!line_blocked(""));
         assert!(!line_blocked("disk"));
+    }
+
+    // P1-4: stderr теперь читается из pipe (без временного файла):
+    // stdout и stderr оба попадают в Output.
+    #[test]
+    fn run_timeout_captures_both_streams() {
+        let out = run_timeout(&["sh", "-c", "echo out; echo err >&2"])
+            .expect("sh должен запуститься");
+        assert!(out.status.success());
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "out");
+        assert_eq!(String::from_utf8_lossy(&out.stderr).trim(), "err");
+    }
+
+    #[test]
+    fn run_timeout_missing_command_is_none() {
+        assert!(run_timeout(&["xros-nonexistent-cmd-xyz"]).is_none());
     }
 
     // R-18: device_readable — только негативные кейсы без настоящих
