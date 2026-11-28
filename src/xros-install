@@ -41,6 +41,14 @@ BANNER=$(cat /usr/share/xros/banner.txt 2>/dev/null || echo "XrOS 1.0")
 
 say() { echo "[xros-install] $*" | tee -a "$LOG"; }
 
+# Запись прогресса в stdout (gauge/markers): при мёртвом потребителе
+# (GUI/dialog закрыт) echo возвращает 1 вместо смерти от SIGPIPE
+# (trap '' PIPE) — молча продолжать нельзя: установка шла бы дальше
+# без интерфейса, а финальный маркер потерялся бы.
+gauge_echo() {
+  echo "$@" 2>/dev/null || { say "ОШИБКА: потребитель вывода недоступен (GUI/dialog закрыт) — остановка установки"; exit 1; }
+}
+
 # shellcheck disable=SC2069
 dlg() { dialog --backtitle "$BACKTITLE" --title "$TITLE" --colors "$@" 2>&1 >/dev/tty; }
 
@@ -195,6 +203,10 @@ xros_cleanup() {
   XROS_CLEANUP_DONE=1
   say "Остановка установки (${XROS_STOP_REASON:-без указания причины}) — очистка..."
   xros_kill_children
+  # chpasswd пишет stderr в $TARGET/tmp/xros-chpasswd.err (см. chroot-блок):
+  # при ошибке chpasswd туда может попасть строка login:password —
+  # файл удаляем при любой очистке, до размонтирования $TARGET.
+  rm -f "$TARGET/tmp/xros-chpasswd.err"
   # Таймаут: занятая точка не должна вешать cleanup навсегда.
   timeout 15 umount -R "$TARGET" 2>/dev/null || true
   rm -f -- "$DE_RESULT_FILE" "$CONF"
@@ -210,11 +222,15 @@ xros_on_signal() {
   # на середине umount, до «Очистка завершена» (проверено тестом E7).
   # `trap ''` — именно игнор: повторный сигнал просто теряется,
   # а cleanup завершается и выходит с кодом сигнала как положено.
-  trap '' HUP TERM INT
+  trap '' HUP TERM INT QUIT USR1 USR2 ABRT
   case "$sig" in
     HUP)  XROS_STOP_REASON="SIGHUP (терминал/родитель закрыт)" ;;
     TERM) XROS_STOP_REASON="SIGTERM (родитель завершён или отмена из GUI)" ;;
     INT)  XROS_STOP_REASON="SIGINT (прерывание, Ctrl+C)" ;;
+    QUIT) XROS_STOP_REASON="SIGQUIT (ядро/отладчик)" ;;
+    USR1) XROS_STOP_REASON="SIGUSR1" ;;
+    USR2) XROS_STOP_REASON="SIGUSR2" ;;
+    ABRT) XROS_STOP_REASON="SIGABRT (аварийное завершение)" ;;
     *)    XROS_STOP_REASON="сигнал $sig" ;;
   esac
   xros_cleanup
@@ -228,12 +244,20 @@ xros_on_signal() {
   case "$sig" in
     HUP) exit 129 ;;
     INT) exit 130 ;;
+    QUIT) exit 131 ;;
+    ABRT) exit 134 ;;
+    USR1) exit 138 ;;
+    USR2) exit 140 ;;
     *) exit 143 ;;
   esac
 }
 trap 'xros_on_signal HUP' HUP
 trap 'xros_on_signal TERM' TERM
 trap 'xros_on_signal INT' INT
+trap 'xros_on_signal QUIT' QUIT
+trap 'xros_on_signal USR1' USR1
+trap 'xros_on_signal USR2' USR2
+trap 'xros_on_signal ABRT' ABRT
 
 # Сторож родителя (фоновая проверка «родитель жив»).
 # PDEATHSIG будит только сам движок, а ловушка bash НЕ выполняется,
@@ -278,21 +302,22 @@ fi
 # Ловушка EXIT — страховка от обрыва НЕ сигналом: любой `exit 1`
 # из run_install (явная проверка `|| { ...; exit 1; }`) раньше
 # оставлял $TARGET смонтированным и временные файлы на месте —
-# ловушки на сигналы такой выход не ловят. Теперь при ненулевом
-# коде во время установки делаем тот же cleanup, что и по сигналу
-# (идемпотентный: повторный вызов — no-op по XROS_CLEANUP_DONE;
-# при выходе из xros_on_signal флаг уже стоит, двойной очистки нет).
-# На успешном пути (rc=0 или установка ещё не начиналась) —
-# только глушим сторожа.
+# ловушки на сигналы такой выход не ловят. Ворот — флаг
+# XROS_INSTALLING, а не код выхода: при смерти от непойманного
+# сигнала bash выполняет EXIT с rc=0 (код последней завершённой
+# команды), и проверка rc -ne 0 пропускала бы очистку.
+# (Идемпотентно: повторный вызов — no-op по XROS_CLEANUP_DONE;
+# при выходе из xros_on_signal флаг уже стоит, двойной очистки нет.)
+# На успешном пути (флаг уже сброшен в 0 или установка ещё
+# не начиналась) — только глушим сторожа.
 xros_on_exit() {
-  local rc=$?
   # kill с пустым PID не должен принимать текущую группу за цель:
   # side-effects от `&&`/`||` тут важнее читаемости.
   if [[ -n "${XROS_WATCHDOG_PID:-}" ]]; then
     kill "$XROS_WATCHDOG_PID" 2>/dev/null || true
   fi
-  if [[ $rc -ne 0 && "${XROS_INSTALLING:-0}" == "1" && "$XROS_CLEANUP_DONE" != "1" ]]; then
-    XROS_STOP_REASON="ошибка установки (код $rc)"
+  if [[ "${XROS_INSTALLING:-0}" == "1" && "$XROS_CLEANUP_DONE" != "1" ]]; then
+    XROS_STOP_REASON="ошибка установки"
     xros_cleanup
     # Без маркера GUI узнал бы об ошибке только по закрытию pipe +
     # wait() — а явный INSTALL_FAILED даёт точный статус сразу.
@@ -922,10 +947,10 @@ xros_rsync_gauge() {
     last=$gauge
     size=$(printf '%s' "$line" | awk '{print $1}')
     speed=$(printf '%s' "$line" | awk '{print $3}')
-    echo "$gauge"
-    echo "XXX"
-    echo "Копирование системы: $pct% (скопировано $size, скорость $speed)"
-    echo "XXX"
+    echo "$gauge" 2>/dev/null || return 0
+    echo "XXX" 2>/dev/null || return 0
+    echo "Копирование системы: $pct% (скопировано $size, скорость $speed)" 2>/dev/null || return 0
+    echo "XXX" 2>/dev/null || return 0
   done
   return 0
 }
@@ -1346,7 +1371,7 @@ run_install() {
   # Финальный блок проверок — последний рубеж, а не единственный.
   set -e
   XROS_INSTALLING=1
-  echo "10"; echo "XXX"; echo "Разметка диска..."; echo "XXX"
+  gauge_echo "10"; gauge_echo "XXX"; gauge_echo "Разметка диска..."; gauge_echo "XXX"
   if [[ "${PARTMODE:-erase}" == "manual" ]]; then
     # Ручная разметка: разделы уже выбраны в GUI и подтверждены.
     # Корневой раздел форматируем, EFI только монтируем (не трогаем).
@@ -1502,7 +1527,7 @@ run_install() {
     mkfs_root "$ROOT_PART" "${FS:-ext4}" || { say "ОШИБКА: не удалось отформатировать $ROOT_PART (${FS:-ext4}) — см. $LOG"; exit 1; }
   fi
 
-  echo "30"; echo "XXX"; echo "Копирование системы XrOS..."; echo "XXX"
+  gauge_echo "30"; gauge_echo "XXX"; gauge_echo "Копирование системы XrOS..."; gauge_echo "XXX"
   say "Монтирование $ROOT_PART -> $TARGET"
   mkdir -p "$TARGET"
   mount "$ROOT_PART" "$TARGET" || { say "ОШИБКА: не удалось смонтировать $ROOT_PART в $TARGET"; exit 1; }
@@ -1613,10 +1638,10 @@ OS_EOF
   say "Ядро скопировано: $(ls -lh "$TARGET/boot/vmlinuz-linux" | awk '{print $5}')"
 
   # Пункт 10 (1.1): драйверы железа — до grub-mkconfig (см. xros_install_hw_drivers).
-  echo "63"; echo "XXX"; echo "Определение оборудования и установка драйверов..."; echo "XXX"
+  gauge_echo "63"; gauge_echo "XXX"; gauge_echo "Определение оборудования и установка драйверов..."; gauge_echo "XXX"
   xros_install_hw_drivers
 
-  echo "70"; echo "XXX"; echo "Настройка установленной системы..."; echo "XXX"
+  gauge_echo "70"; gauge_echo "XXX"; gauge_echo "Настройка установленной системы..."; gauge_echo "XXX"
   say "fstab"
   mkdir -p "$TARGET/etc"
   # `>` (а не `>>`): при повторной попытке поверх прошлой fstab
@@ -1709,7 +1734,7 @@ GRUBEOF
     echo 'GRUB_DISABLE_OS_PROBER=false' >> "$TARGET/etc/default/grub"
   fi
 
-  echo "85"; echo "XXX"; echo "Установка загрузчика GRUB и паролей..."; echo "XXX"
+  gauge_echo "85"; gauge_echo "XXX"; gauge_echo "Установка загрузчика GRUB и паролей..."; gauge_echo "XXX"
   say "chroot: locale, пользователи, GRUB"
   # Пароли и ФИО могут содержать $, `, кавычки: без экранирования они
   # раскрылись бы хостовым shell при подстановке в heredoc ниже
@@ -1770,7 +1795,7 @@ CHROOT_EOF
   arch-chroot "$TARGET" grub-mkconfig -o /boot/grub/grub.cfg >>"$LOG" 2>&1 \
     || { say "ОШИБКА: grub-mkconfig не удался — см. $LOG"; exit 1; }
 
-  echo "88"; echo "XXX"; echo "Установка оболочки $DE_NAME..."; echo "XXX"
+  gauge_echo "88"; gauge_echo "XXX"; gauge_echo "Установка оболочки $DE_NAME..."; gauge_echo "XXX"
   DE_RESULT="$DE_NAME"
   DE_OK=0
   if [[ "$DE" == "kde" ]]; then
@@ -1952,11 +1977,11 @@ CHROOT_EOF
   if [[ "$DE" == "none" ]]; then
     say "Без графики: офисный пакет не ставится (консольная система)"
   elif [[ "${OFFICE:-none}" == "libreoffice" ]]; then
-    echo "92"; echo "XXX"; echo "Установка LibreOffice..."; echo "XXX"
+    gauge_echo "92"; gauge_echo "XXX"; gauge_echo "Установка LibreOffice..."; gauge_echo "XXX"
     say "Офисный пакет: LibreOffice"
     arch-chroot "$TARGET" pacman -S --noconfirm --needed libreoffice-still >>"$LOG" 2>&1 || say "ВНИМАНИЕ: LibreOffice не установлен (нет интернета)"
   elif [[ "${OFFICE:-none}" == "viewer" ]]; then
-    echo "92"; echo "XXX"; echo "Установка просмотрщика документов..."; echo "XXX"
+    gauge_echo "92"; gauge_echo "XXX"; gauge_echo "Установка просмотрщика документов..."; gauge_echo "XXX"
     say "Офисный пакет: только просмотр (Okular)"
     arch-chroot "$TARGET" pacman -S --noconfirm --needed okular >>"$LOG" 2>&1 || say "ВНИМАНИЕ: Okular не установлен (нет интернета)"
   fi
@@ -2008,7 +2033,7 @@ CHROOT_EOF
   ln -sf /run/NetworkManager/resolv.conf "$TARGET/etc/resolv.conf" \
     || say "ВНИМАНИЕ: не удалось создать symlink /etc/resolv.conf в установленной системе"
 
-  echo "95"; echo "XXX"; echo "Финальная проверка..."; echo "XXX"
+  gauge_echo "95"; gauge_echo "XXX"; gauge_echo "Финальная проверка..."; gauge_echo "XXX"
   # Жёсткая проверка: без ядра, grub.cfg и загрузочного кода система не
   # загрузится — лучше честно показать ошибку, чем «Готово!».
   [[ -f "$TARGET/boot/vmlinuz-linux" ]] || { say "ОШИБКА: ядро не найдено в $TARGET/boot"; exit 1; }
@@ -2066,7 +2091,7 @@ CHROOT_EOF
     umount -R "$TARGET" 2>/dev/null || { say "ОШИБКА: не удалось размонтировать $TARGET"; exit 1; }
   }
   XROS_INSTALLING=0
-  echo "100"; echo "XXX"; echo "Готово!"; echo "XXX"
+  gauge_echo "100"; gauge_echo "XXX"; gauge_echo "Готово!"; gauge_echo "XXX"
 }
 
 # --- Запуск движка ---
@@ -2075,12 +2100,12 @@ if [[ -n "$NONINTERACTIVE" ]]; then
   run_install || RC=$?
   if [[ $RC -ne 0 ]]; then
     say "Установка завершилась с ошибкой (см. $LOG)"
-    echo "INSTALL_FAILED"
+    gauge_echo "INSTALL_FAILED"
     exit 1
   fi
   DE_RESULT=$(cat "$DE_RESULT_FILE" 2>/dev/null || echo "$DE_NAME")
   say "Готово! XrOS установлена. Компьютер: $HOSTNAME, пользователь: $USERNAME, оболочка: $DE_RESULT"
-  echo "INSTALL_DONE"
+  gauge_echo "INSTALL_DONE"
   exit 0
 fi
 
