@@ -34,7 +34,7 @@ _xros_keyring_add_key() {
   local file_fpr _tmp_gnupg
   _tmp_gnupg="$(mktemp -d)"
   chmod 700 "$_tmp_gnupg"
-  file_fpr="$(GNUPGHOME="$_tmp_gnupg" gpg --batch --show-keys --with-colons "$KEY_FILE" 2>/dev/null | awk -F: '$1 == "fpr" {print $10}')"
+  file_fpr="$(GNUPGHOME="$_tmp_gnupg" gpg --batch --show-keys --with-colons "$KEY_FILE" 2>/dev/null | awk -F: '$1 == "fpr" {print $10; exit}')"
   rm -rf "$_tmp_gnupg"
   if [[ "$file_fpr" != "$NEW_FPR" ]]; then
     echo "xros-keyring: ОШИБКА: отпечаток ключа в $KEY_FILE ($file_fpr) не совпадает с ожидаемым $NEW_FPR — новый ключ не импортирован" >&2
