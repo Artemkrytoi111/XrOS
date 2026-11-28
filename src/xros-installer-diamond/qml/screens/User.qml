@@ -42,6 +42,8 @@ Item {
         // A-31: зарезервированное системное имя (проверка в bridge).
         var err = bridge.checkUsername(username)
         if (err !== "") return err
+        if (username.length > 32)
+            return installer.uiLang === "en" ? "Username must be at most 32 characters" : "Имя пользователя — не длиннее 32 символов"
         if (!/^[a-z_][a-z0-9_]*$/.test(username) || username.length < 2)
             return installer.uiLang === "en" ? "Only lowercase latin letters, digits and _" : "Только латиница в нижнем регистре, цифры и _"
         return ""
@@ -115,6 +117,7 @@ Item {
                     Layout.preferredWidth: 340; Layout.preferredHeight: 44
                     text: username
                     placeholderText: "mia"
+                    maximumLength: 32
                     font.pixelSize: 15; color: Theme.text
                     placeholderTextColor: Theme.textSecondary
                     onTextChanged: { username = text.toLowerCase().replace(/[^a-z0-9_]/g, ""); applyAll() }
