@@ -42,9 +42,9 @@ NEW_PUBKEY=""
 # Семь файлов, подписи которых заменяются.
 ARTIFACTS=(
   "xros-branding-1.0-2-any.pkg.tar.zst"
-  "xros-cli-1.0-1-x86_64.pkg.tar.zst"
+  "xros-cli-1.0-2-x86_64.pkg.tar.zst"
   "xros-installer-1.0-6-x86_64.pkg.tar.zst"
-  "xros-welcome-1.0-2-any.pkg.tar.zst"
+  "xros-welcome-1.0-3-any.pkg.tar.zst"
   "xros.db.tar.gz"
   "xros.files.tar.gz"
   "xros-sources.manifest"
