@@ -30,6 +30,10 @@ MANIFEST="$REPO_DIR/xros-sources.manifest"
 # в verify-sources-manifest.sh (сверка через повторную генерацию).
 # Пустые/отсутствующие release roots не роняют генерацию; пустой manifest
 # ловится проверкой -s ниже.
+# profile/airootfs/usr/local/bin|lib ВКЛЮЧЕНЫ намеренно: часть хелперов
+# (xros-gpg-check, xros-auto-update, xros-installer-launcher…) живёт
+# только там, без канонической копии в src//packages/. Исключён только
+# снапшот репозитория (его содержимое — пакеты, а не исходники).
 (cd "$ROOT" && {
   find src branding profile scripts -type f \
     ! -name '*.bak' ! -name '*.pyc' ! -name '*.sig' ! -name '*.old' \
@@ -37,8 +41,6 @@ MANIFEST="$REPO_DIR/xros-sources.manifest"
     ! -path '*/target/*' \
     ! -name '*.md' \
     ! -path 'profile/airootfs/usr/share/xros/repo/*' \
-    ! -path 'profile/airootfs/usr/local/bin/*' \
-    ! -path 'profile/airootfs/usr/local/lib/*' \
     -print0 2>/dev/null || true
   find packages -maxdepth 2 -name PKGBUILD -type f -print0 2>/dev/null || true
 } | sort -z | xargs -0 sha256sum > "$MANIFEST.tmp") \
