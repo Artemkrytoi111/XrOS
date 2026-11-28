@@ -36,7 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def main() -> int:
-    app = QGuiApplication(sys.argv)
+    app = QGuiApplication(sys.argv[:1])
     app.setApplicationName("XrOS 1.0 Diamond")
     app.setOrganizationName("XrOS")
 
