@@ -1,0 +1,11 @@
+# XrOS — эталон SHA-256 артефактов для гейта миграции production-ключа (Фаза 2).
+# Проверяется этапом 3 scripts/xros-migrate-production-key.sh из repo/xros/os/x86_64.
+# При пересборке пакетов (build-binaries, rebuild-repo-db) эталон ОБНОВЛЯЕТСЯ:
+# (cd repo/xros/os/x86_64 && sha256sum xros-branding-1.0-2-any.pkg.tar.zst xros-cli-1.0-2-x86_64.pkg.tar.zst xros-installer-1.0-6-x86_64.pkg.tar.zst xros-welcome-1.0-3-any.pkg.tar.zst xros.db.tar.gz xros.files.tar.gz xros-sources.manifest)
+c9f30df16e9c11641304c3ee887c854612bc0046ae8da4d797a4c8ec908c4948  xros-branding-1.0-2-any.pkg.tar.zst
+1aedb69b1f5b6b0c954c1409ce9a84e4a0dc9a6c73041f3f1c6665076babc09d  xros-cli-1.0-2-x86_64.pkg.tar.zst
+c454d2d4b377675055f1d4903507bfb11781310ce27e336ac65d718bfe61109e  xros-installer-1.0-6-x86_64.pkg.tar.zst
+f4263d70a8673a1702f8f881f94f72a6f652992c66dccac14d43aa8bf7aa7c38  xros-welcome-1.0-3-any.pkg.tar.zst
+68593261e80e3cf13b53fe1f57413d4f358216141ad6367851e9a6842f38c622  xros.db.tar.gz
+5ce42c5f39d823ba8934d9ef6f346759168a61a92c37c910095992865126b49e  xros.files.tar.gz
+96bf57ab3bb662a1fd3fa01f8a1e42c74576d43301453187a9b0061a5c9d857f  xros-sources.manifest
