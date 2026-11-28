@@ -43,7 +43,7 @@ jobs:
           # packages/ (там они — артефакты сборки). Выбор свежего пакета —
           # по версии (sort -V), а не по mtime: ls -t ловил несвежий пакет
           # (см. A-05, коммит 740470b).
-          for pkg in xros-cli xros-installer xros-welcome xros-branding; do
+          for pkg in xros-cli xros-installer xros-welcome xros-branding xros-keyring; do
             rm -f "repo/xros/os/x86_64/$pkg"-*.pkg.tar.zst
             newest=$(ls "packages/$pkg"/*.pkg.tar.zst | sort -V | tail -1)
             echo "$pkg -> $newest"
