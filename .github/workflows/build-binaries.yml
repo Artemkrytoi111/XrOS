@@ -23,7 +23,7 @@ jobs:
           chmod 750 profile/airootfs/root
 
       - name: Install build tools
-        run: pacman -Sy --noconfirm base-devel rust git python
+        run: pacman -Sy --noconfirm base-devel rust git python gnupg
 
       - name: Configure git and renormalize
         run: |
@@ -90,6 +90,12 @@ jobs:
           runuser -u nobody -- env HOME=/tmp bash -c "cd packages/xros-installer && makepkg -fc --noconfirm --nodeps"
           ls -la packages/xros-cli/*.pkg.tar.zst packages/xros-installer/*.pkg.tar.zst
 
+      - name: Build xros-keyring (new production key)
+        run: |
+          chown -R nobody:nobody packages/xros-keyring
+          runuser -u nobody -- env HOME=/tmp bash -c "cd packages/xros-keyring && makepkg -fc --noconfirm --nodeps"
+          ls -la packages/xros-keyring/*.pkg.tar.zst
+
       - name: Verify sync and diagnose
         run: |
           cmp packages/xros-cli/xros profile/airootfs/usr/local/bin/xros
@@ -113,10 +119,11 @@ jobs:
           git add -f packages/xros-cli/xros packages/xros-cli/PKGBUILD packages/xros-cli/*.pkg.tar.zst
           git add -f packages/xros-installer/xros-install-gui packages/xros-installer/xros-install-gui.sha256 packages/xros-installer/PKGBUILD packages/xros-installer/*.pkg.tar.zst
           git add -f packages/xros-installer/xros-installer-diamond
+          git add -f packages/xros-keyring/xros-keyring-*.pkg.tar.zst
           git add -f profile/airootfs/usr/local/bin/xros profile/airootfs/usr/local/bin/xros-install-gui
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "chore: rebuild GUI/CLI binaries from current sources"
+            git commit -m "chore: rebuild GUI/CLI binaries and xros-keyring from current sources"
             git push
           fi
