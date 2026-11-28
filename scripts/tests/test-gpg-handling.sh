@@ -43,10 +43,18 @@ T="$(mktemp -d)"
 # восстанавливается при выходе — тест НЕ должен уничтожать ключ
 # владельца (15.11.2026: production-ключ создан, удаление недопустимо).
 REAL_KEY_BAK=""
+# Был ли production-ключ на месте на старте теста — до любой подмены.
+# cleanup только восстанавливает: бэкап — если был сделан; если ключа
+# не было, убирается только файл, поставленный самим тестом.
+# Ключ владельца не удаляется никогда: ранний выход при пустом
+# REAL_KEY_BAK стирал production-ключ (разделы до C, где бэкап
+# ещё не сделан).
+KEY_EXISTED=0
+[[ -f "$ROOT/xros-gpg-prod/xros-public.key" ]] && KEY_EXISTED=1
 cleanup() {
   if [[ -n "${REAL_KEY_BAK:-}" && -f "$REAL_KEY_BAK" ]]; then
     cp "$REAL_KEY_BAK" "$ROOT/xros-gpg-prod/xros-public.key"
-  else
+  elif [[ "$KEY_EXISTED" -eq 0 ]]; then
     rm -f "$ROOT/xros-gpg-prod/xros-public.key"
   fi
   rm -rf "$T"

@@ -4,6 +4,9 @@
 # Использование: verify-sources-manifest.sh <root> <repo-dir> <публичный-ключ> <отпечаток>
 # Проверяет:
 #   * manifest и его подпись существуют;
+#   * ключ-файл содержит ровно один публичный ключ (иначе --verify
+#     пройдёт, если manifest подписал ЛЮБОЙ из импортированных ключей,
+#     а сверяется только первый отпечаток);
 #   * подпись сделана production-ключом (проверка во ВРЕМЕННОМ
 #     GNUPGHOME, отпечаток импортированного ключа обязан совпасть
 #     с ожидаемым; подменённый manifest — FAIL);
@@ -39,6 +42,11 @@ trap 'rm -rf "$TMP_HOME"' EXIT
 chmod 700 "$TMP_HOME"
 gpg --batch --homedir "$TMP_HOME" --import "$KEY_FILE" >/dev/null 2>&1 \
   || { echo "verify-sources-manifest: не удалось импортировать ключ во временный keyring" >&2; exit 1; }
+# Ключ-файл обязан содержать ровно один публичный ключ: gpg --verify
+# проходит, если manifest подписал ЛЮБОЙ из импортированных ключей,
+# а сверяется только первый отпечаток (см. IMPORTED ниже).
+PUB_COUNT="$(gpg --batch --homedir "$TMP_HOME" --list-keys --with-colons 2>/dev/null | awk -F: '$1=="pub" {n++} END {print n+0}')"
+[[ "$PUB_COUNT" -eq 1 ]] || { echo "verify-sources-manifest: в ключе $KEY_FILE $PUB_COUNT публичных ключей, нужен ровно 1" >&2; exit 1; }
 IMPORTED="$(gpg --batch --homedir "$TMP_HOME" --list-keys --with-colons 2>/dev/null | awk -F: '$1=="fpr" {print $10; exit}')"
 IMPORTED="$(printf '%s' "$IMPORTED" | tr -d '[:space:]' | tr 'a-f' 'A-F')"
 NORM_EXPECTED="$(printf '%s' "$EXPECTED" | tr -d '[:space:]' | tr 'a-f' 'A-F')"
