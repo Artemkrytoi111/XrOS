@@ -189,7 +189,15 @@ if grep -qE '  profiledef\.sh$|  scripts/build\.sh$' "$REPO/xros-sources.manifes
 else
   bad "manifest: профиль и build inputs включены"
 fi
-if grep -qE '\.bak$|\.pyc$|\.sig$|\.old$|\.pkg\.tar\.|README\.md$|__pycache__|profile/airootfs/usr/share/xros/repo/|profile/airootfs/usr/local/bin/|profile/airootfs/usr/local/lib/' "$REPO/xros-sources.manifest"; then
+# usr/local/bin|lib ВКЛЮЧЕНЫ: хелперы без канонической копии в src//packages/
+# (xros-gpg-check, xros-installer-launcher…) — часть релиза, их подмена
+# обязана ловиться manifest (P1-9).
+if grep -qE 'profile/airootfs/usr/local/bin/xros$|profile/airootfs/usr/local/lib/bridge\.py$' "$REPO/xros-sources.manifest"; then
+  ok "manifest: bin/lib хелперы без канонической копии включены"
+else
+  bad "manifest: bin/lib хелперы без канонической копии включены"
+fi
+if grep -qE '\.bak$|\.pyc$|\.sig$|\.old$|\.pkg\.tar\.|README\.md$|__pycache__|profile/airootfs/usr/share/xros/repo/' "$REPO/xros-sources.manifest"; then
   bad "manifest: generated/backup/documentation files исключены"
 else
   ok "manifest: generated/backup/documentation files исключены"
