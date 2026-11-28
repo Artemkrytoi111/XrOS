@@ -84,7 +84,7 @@ fi
 
 # ---------------------------------------------------------------- 5. PKGBUILD
 if command -v makepkg >/dev/null 2>&1; then
-  for p in xros-cli xros-installer xros-welcome xros-branding; do
+  for p in xros-cli xros-installer xros-welcome xros-branding xros-keyring; do
     _mkpkg_dir="packages/$p"
     _mkpkg_prefix=""
     if [[ $EUID -eq 0 ]]; then
@@ -107,7 +107,7 @@ if command -v makepkg >/dev/null 2>&1; then
     fi
   done
 else
-  for p in xros-cli xros-installer xros-welcome xros-branding; do
+  for p in xros-cli xros-installer xros-welcome xros-branding xros-keyring; do
     skip "makepkg --printsrcinfo $p" "makepkg не установлен на этом хосте (см. AUDIT-REPORT.md: проверено в chroot)"
   done
 fi
@@ -1088,7 +1088,7 @@ fi
 # входят в packages.x86_64.
 pkgs_now=$(grep -v '^\s*#' profile/packages.x86_64 | grep -v '^\s*$' || true)
 pkg_n=$(echo "$pkgs_now" | wc -l)
-if [[ "$pkg_n" -eq 69 ]]; then ok "packages.x86_64: 69 пакетов"; else bad "packages.x86_64: пакетов $pkg_n, ожидалось 69"; fi
+if [[ "$pkg_n" -eq 70 ]]; then ok "packages.x86_64: 70 пакетов"; else bad "packages.x86_64: пакетов $pkg_n, ожидалось 70"; fi
 gfx_missing=""
 for p in $gfx_list; do
   echo "$pkgs_now" | grep -qx "$p" || gfx_missing="$gfx_missing $p"
