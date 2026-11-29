@@ -2,7 +2,7 @@
 # XrOS — Атомарная миграция production GPG-ключа (шаблон, НЕ выполнять без отдельного разрешения владельца).
 #
 # Назначение: безопасно заменить 7 production-подписей, публичный ключ и
-# fingerprint со старого ключа (B16629E8…) на новый (52F96353…).
+# fingerprint со старого ключа (B16629E8…) на новый (6581D371…).
 # Новый ключ бессрочный: offline master + отдельный online signing subkey.
 #
 # Принципы (Фаза 4.5 §2, Фаза 5D):
@@ -32,7 +32,7 @@
 set -u -o pipefail
 
 OLD_FPR="B16629E8B17270764AED33013D1718A6EE45C94C"
-NEW_FPR="52F963537CCD76C941B4DFD7B0DD24EE45116C8A"
+NEW_FPR="6581D371F57842A8AE1DED4D5FF560A5652F1A98"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO_DIR="${REPO_ROOT}/repo/xros/os/x86_64"
 SNAP_DIR="${REPO_ROOT}/profile/airootfs/usr/share/xros/repo/xros/os/x86_64"
@@ -262,7 +262,7 @@ ROLLBACK_NEEDED=0
 trap - EXIT
 log "Миграция завершена. Дальнейшие проверки (вне скрипта):"
 log "  - scripts/verify-repo-signatures.sh"
-log "  - scripts/xros-diagnose.sh (ожидается PASS=310 FAIL=0 SKIP=13)"
+log "  - scripts/xros-diagnose.sh (ожидается PASS=313 FAIL=0 SKIP=13)"
 log "  - pacman -Sy сценарий B + установка пакета новым ключом"
 log "  - гейт автообновления (xros_xros_repo_signed)"
 log "Журнал: ${JOURNAL}"
