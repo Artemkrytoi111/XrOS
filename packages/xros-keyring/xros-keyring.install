@@ -10,7 +10,7 @@
 # ВНИМАНИЕ: pacman при ошибке post_install всё равно считает пакет
 # установленным; при сбое переустановите пакет (pacman -S xros-keyring).
 
-NEW_FPR="52F963537CCD76C941B4DFD7B0DD24EE45116C8A"
+NEW_FPR="6581D371F57842A8AE1DED4D5FF560A5652F1A98"
 KEY_FILE="/usr/share/xros/xros-public-new.key"
 # Стандартное расположение keyring pacman в Arch/XrOS. Указано явно:
 # scriptlet выполняется внутри chroot корня установки, и pacman-key
