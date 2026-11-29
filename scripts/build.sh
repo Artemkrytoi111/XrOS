@@ -590,7 +590,7 @@ else
         echo "Пропуск: production GPG не настроен (XROS_GPG_PROD_FPR пуст) — dev-режим"
 fi
     
-        # --- шаг 10: mkarchiso внутри build-env rootfs ---------------------------------------
+# --- шаг 10: mkarchiso внутри build-env rootfs ---------------------------------------
 step "mkarchiso внутри build-env rootfs (штатный archiso 92)"
 # A-39: устаревший SHA256SUMS удаляется вместе со старыми ISO —
 # иначе пересборка сверялась бы со старым хешем (ложный FAIL на шаге 13).
