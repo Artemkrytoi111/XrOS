@@ -107,9 +107,24 @@ rollback() {
     # бэкапа целиком: иначе SHA256SUMS и подкаталоги бэкапа (snapshot/,
     # pubkey/, configs/) попадают в репозиторий.
     local f i
+    # Подписи артефактов — как публичные ключи ниже: отсутствовавшей
+    # на момент бэкапа подписи соответствует маркер .absent, и откат
+    # удаляет созданную миграцией подпись, а не восстанавливает её.
     for f in "${ARTIFACTS[@]}"; do
-      cp -a "${BACKUP}/${f}.sig" "${REPO_DIR}/${f}.sig" || rb_fail=1
-      cp -a "${BACKUP}/snapshot/${f}.sig" "${SNAP_DIR}/${f}.sig" || rb_fail=1
+      if [[ -f "${BACKUP}/${f}.sig" ]]; then
+        cp -a "${BACKUP}/${f}.sig" "${REPO_DIR}/${f}.sig" || rb_fail=1
+      elif [[ -f "${BACKUP}/${f}.absent" ]]; then
+        rm -f "${REPO_DIR}/${f}.sig" || rb_fail=1
+      else
+        rb_fail=1
+      fi
+      if [[ -f "${BACKUP}/snapshot/${f}.sig" ]]; then
+        cp -a "${BACKUP}/snapshot/${f}.sig" "${SNAP_DIR}/${f}.sig" || rb_fail=1
+      elif [[ -f "${BACKUP}/snapshot/${f}.absent" ]]; then
+        rm -f "${SNAP_DIR}/${f}.sig" || rb_fail=1
+      else
+        rb_fail=1
+      fi
     done
     # Алиасы БД — только если были в бэкапе.
     for f in xros.db.sig xros.files.sig; do
@@ -146,9 +161,23 @@ trap rollback EXIT
 # --- Этап 1: backup (до любых изменений) ---
 log "Этап 1: backup старых .sig, публичного ключа и конфигов"
 mkdir -p "${BACKUP}/snapshot" "${BACKUP}/pubkey" "${BACKUP}/configs"
+# Старой подписи может не быть: пакеты, пересобранные workflow после
+# последнего подписания (xros-cli 1.0-2, xros-welcome 1.0-3), никогда
+# не подписывались старым ключом. Отсутствие помечаем маркером .absent
+# (тот же приём, что для публичного ключа ниже) и не падаем.
 for f in "${ARTIFACTS[@]}"; do
-  cp -a "${REPO_DIR}/${f}.sig" "${BACKUP}/" || fail "backup: нет ${f}.sig в репозитории"
-  cp -a "${SNAP_DIR}/${f}.sig" "${BACKUP}/snapshot/" || fail "backup: нет ${f}.sig в snapshot"
+  if [[ -f "${REPO_DIR}/${f}.sig" ]]; then
+    cp -a "${REPO_DIR}/${f}.sig" "${BACKUP}/" || fail "backup: ${f}.sig (repo)"
+  else
+    touch "${BACKUP}/${f}.absent"
+    log "backup: ${f}.sig отсутствует в репозитории — отмечено маркером .absent"
+  fi
+  if [[ -f "${SNAP_DIR}/${f}.sig" ]]; then
+    cp -a "${SNAP_DIR}/${f}.sig" "${BACKUP}/snapshot/" || fail "backup: ${f}.sig (snapshot)"
+  else
+    touch "${BACKUP}/snapshot/${f}.absent"
+    log "backup: ${f}.sig отсутствует в snapshot — отмечено маркером .absent"
+  fi
 done
 cp -a "${REPO_DIR}/xros.db.sig" "${BACKUP}/" 2>/dev/null || true
 cp -a "${REPO_DIR}/xros.files.sig" "${BACKUP}/" 2>/dev/null || true
@@ -231,12 +260,24 @@ for f in "${ARTIFACTS[@]}"; do
   cp -a "${CANDIDATE}/${f}.sig" "${SNAP_DIR}/${f}.sig" || fail "замена: ${f}.sig (snapshot)"
   chmod 644 "${REPO_DIR}/${f}.sig" "${SNAP_DIR}/${f}.sig"
 done
-# Aliases на новые подписи (побайтовые копии, как в Фазе 5A).
-cp -a "${REPO_DIR}/xros.db.tar.gz.sig" "${REPO_DIR}/xros.db.sig" || fail "замена: xros.db.sig"
-cp -a "${REPO_DIR}/xros.files.tar.gz.sig" "${REPO_DIR}/xros.files.sig" || fail "замена: xros.files.sig"
-cp -a "${SNAP_DIR}/xros.db.tar.gz.sig" "${SNAP_DIR}/xros.db.sig" || fail "замена: xros.db.sig (snapshot)"
-cp -a "${SNAP_DIR}/xros.files.tar.gz.sig" "${SNAP_DIR}/xros.files.sig" || fail "замена: xros.files.sig (snapshot)"
-chmod 644 "${REPO_DIR}/xros.db.sig" "${REPO_DIR}/xros.files.sig" "${SNAP_DIR}/xros.db.sig" "${SNAP_DIR}/xros.files.sig"
+# Алиасы БД: rebuild-repo-db хранит их как симлинки на .tar.gz.sig
+# (mode 120000) — такой алиас уже указывает на новую подпись после
+# замены .tar.gz.sig, копировать нечего: cp файла на самого себя
+# через симлинк роняет миграцию. Байтовая копия нужна только если
+# алиас — не такой симлинк (обычный файл, симлинк elsewhere или нет
+# вообще); тогда старый алиас сначала удаляем, чтобы cp не писал
+# сквозь чужой симлинк.
+for d in "${REPO_DIR}" "${SNAP_DIR}"; do
+  for alias in xros.db.sig xros.files.sig; do
+    if [[ -L "$d/$alias" && "$(readlink "$d/$alias")" == "${alias%.sig}.tar.gz.sig" ]]; then
+      log "замена: $alias в $d — симлинк на новую подпись, пропускаем"
+    else
+      rm -f "$d/$alias"
+      cp -a "$d/${alias%.sig}.tar.gz.sig" "$d/$alias" || fail "замена: $alias ($d)"
+      chmod 644 "$d/$alias"
+    fi
+  done
+done
 # Публичный ключ (все три копии).
 for f in "${PUBKEY_FILES[@]}"; do
   cp -a "${CANDIDATE}/xros-public-new.key" "$f" || fail "замена: публичный ключ $f"
