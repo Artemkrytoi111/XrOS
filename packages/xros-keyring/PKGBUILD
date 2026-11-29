@@ -2,7 +2,7 @@
 # shellcheck disable=SC2034,SC2154
 # XrOS — пакет xros-keyring: production GPG-ключ с offline-master и online subkey.
 # Доставляет проверенный публичный ключ production-ключа
-# (отпечаток 52F963537CCD76C941B4DFD7B0DD24EE45116C8A) в установленные
+# (отпечаток 6581D371F57842A8AE1DED4D5FF560A5652F1A98) в установленные
 # системы, которые сейчас доверяют только старому ключу.
 # post_install импортирует ключ и локально подписывает его (pacman-key),
 # после чего система доверяет обоим ключам. Старый ключ НЕ удаляется.
@@ -24,14 +24,14 @@ license=('custom:XrOS')
 options=('!debug')
 install=xros-keyring.install
 source=('xros-public-new.key')
-sha256sums=('cfc2b490d24c6fa84817bd1084372b8954c1f8ab4a8ab2a4008b816cd92c4fd3')
+sha256sums=('984ae0df1b8e2832b2988002e51f79a2d5b71975658dd2192c3544bd448f4662')
 
 prepare() {
   # Защита на этапе сборки: в пакете должен быть ровно проверенный ключ.
   local fpr
   fpr="$(gpg --batch --show-keys --with-colons "$srcdir/xros-public-new.key" 2>/dev/null | awk -F: '$1 == "fpr" {print $10; exit}')"
-  [[ "$fpr" == "52F963537CCD76C941B4DFD7B0DD24EE45116C8A" ]] \
-    || { error "xros-public-new.key: отпечаток $fpr не совпадает с ожидаемым 52F963537CCD76C941B4DFD7B0DD24EE45116C8A"; exit 1; }
+  [[ "$fpr" == "6581D371F57842A8AE1DED4D5FF560A5652F1A98" ]] \
+    || { error "xros-public-new.key: отпечаток $fpr не совпадает с ожидаемым 6581D371F57842A8AE1DED4D5FF560A5652F1A98"; exit 1; }
 }
 
 package() {
