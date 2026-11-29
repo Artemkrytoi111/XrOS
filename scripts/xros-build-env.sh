@@ -405,7 +405,17 @@ prepare_rootfs_for_pacman() {
   mount --bind "$ROOTFS" "$ROOTFS" 2>/dev/null || warn "bind rootfs не удался (возможно, уже смонтирован)"
   echo "$ROOTFS" >> "$MOUNTS_FILE"
   mkdir -p "$ROOTFS/etc/pacman.d"
-  printf 'Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch\n' > "$ROOTFS/etc/pacman.d/mirrorlist"
+  # Зеркала для rootfs: geo.mirror.pkgbuild.com роняет скачивание больших
+  # пакетов (rust, qt6-base) — «Connection timed out after 10000 ms»
+  # (дважды, 29.11.2026). Берём проверенные быстрые зеркала: сначала
+  # mirror.ps.kz (зеркало хоста, ~1.9 МБ/с), затем те же три, что и в
+  # profile/airootfs/etc/pacman.d/mirrorlist (dotsrc, osbeck, metalgamer).
+  printf '%s\n' \
+    'Server = https://mirror.ps.kz/archlinux/$repo/os/$arch' \
+    'Server = https://mirrors.dotsrc.org/archlinux/$repo/os/$arch' \
+    'Server = https://mirror.osbeck.com/archlinux/$repo/os/$arch' \
+    'Server = https://mirror.metalgamer.eu/archlinux/$repo/os/$arch' \
+    > "$ROOTFS/etc/pacman.d/mirrorlist"
   cp -L /etc/resolv.conf "$ROOTFS/etc/resolv.conf" 2>/dev/null || true
   # /etc/hosts ХОСТА — обязательно: без него имя hatch-egress-proxy
   # внутри chroot резолвится через DNS шлюза в мёртвый 198.18.137.129,
