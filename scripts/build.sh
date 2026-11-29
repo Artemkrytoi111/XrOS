@@ -556,6 +556,40 @@ cp -a --no-preserve=ownership "$ROOT/repo/xros" "$ROOTFS/usr/share/xros/repo/"
     || die "нет xros.db.tar.gz в build-env после копирования снимка"
 echo "Снимок [xros] в build-env: /usr/share/xros/repo/xros/os/x86_64/ — OK"
 
+# --- шаг 9в: production-ключ XrOS в keyring build-env (A-04) ---------------------
+# mkarchiso выполняет pacstrap с профильным pacman.conf, где [xros]
+# SigLevel=Required. pacman при -Sy проверяет подпись БД [xros] по
+# keyring ХОСТА (build-env rootfs): keyring цели не используется
+# (pacstrap -G не копирует его, а GPGDir pacman резолвит как
+# абсолютный путь хоста, не относительно --root). Механизм archiso
+# gpg_key (ARCHISO_GNUPG_FD) в текущем toolchain не работает:
+# проверено 29.11.2026 на pacstrap 32 / pacman 7.1 — fd открывается,
+# но его не читает ни pacstrap, ни pacman; без ключа в keyring
+# -Sy падает «invalid or corrupted database (PGP signature)».
+# Поэтому production-ключ импортируется в keyring rootfs заранее
+# (pacman-key --add + --lsign-key). Без этого шаг 10 падает на
+# синхронизации [xros]. В dev-режиме без FPR шаг пропускается.
+# NOTE: --confirm с настроенным GPG всё равно упадёт: шаг 7
+# пересоздаёт БД без подписи. Это вне дизайна dev-режима (он
+# рассчитан на отсутствие GPG, см. шаг 8) — здесь не чинится.
+# NOTE: это верхнеуровневый код скрипта (не функция) — 'local'
+# недопустим (см. шаг 6). Используются обычные переменные.
+step "Импорт production-ключа XrOS в keyring build-env (A-04)"
+if [[ -n "${XROS_GPG_PROD_FPR:-}" ]]; then
+    _key_rel="${XROS_GPG_PROD_KEY:-xros-gpg-prod/xros-public.key}"
+    [[ -f "$ROOT/$_key_rel" ]] || die "нет файла production-ключа: $ROOT/$_key_rel"
+    "$BUILD_ENV" --exec -- pacman-key --add "/xros/$_key_rel" \
+        || die "pacman-key --add production-ключа не удался"
+    "$BUILD_ENV" --exec -- pacman-key --lsign-key "$XROS_GPG_PROD_FPR" \
+                || die "pacman-key --lsign-key $XROS_GPG_PROD_FPR не удался"
+    "$BUILD_ENV" --exec -- pacman-key --finger "$XROS_GPG_PROD_FPR" \
+                | tr -d '[:space:]' | grep -qi "${XROS_GPG_PROD_FPR// /}" \
+                || die "отпечаток $XROS_GPG_PROD_FPR не найден в keyring build-env после импорта"
+        echo "Production-ключ $XROS_GPG_PROD_FPR импортирован в keyring build-env"
+else
+        echo "Пропуск: production GPG не настроен (XROS_GPG_PROD_FPR пуст) — dev-режим"
+fi
+
 # --- шаг 10: mkarchiso внутри build-env rootfs ---------------------------------------
 step "mkarchiso внутри build-env rootfs (штатный archiso 92)"
 # A-39: устаревший SHA256SUMS удаляется вместе со старыми ISO —
