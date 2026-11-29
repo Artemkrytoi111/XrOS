@@ -581,16 +581,16 @@ if [[ -n "${XROS_GPG_PROD_FPR:-}"]]; then
     "$BUILD_ENV" --exec -- pacman-key --add "/xros/$_key_rel" \
         || die "pacman-key --add production-ключа не удался"
     "$BUILD_ENV" --exec -- pacman-key --lsign-key "$XROS_GPG_PROD_FPR" \
-            || die "pacman-key --lsign-key $XROS_GPG_PROD_FPR не удался"
+                || die "pacman-key --lsign-key $XROS_GPG_PROD_FPR не удался"
         "$BUILD_ENV" --exec -- pacman-key --finger "$XROS_GPG_PROD_FPR" \
-            | tr -d '[:space:]' | grep -qi "${XROS_GPG_PROD_FPR// /}" \
-            || die "отпечаток $XROS_GPG_PROD_FPR не найден в keyring build-env после импорта"
+                | tr -d '[:space:]' | grep -qi "${XROS_GPG_PROD_FPR// /}" \
+                || die "отпечаток $XROS_GPG_PROD_FPR не найден в keyring build-env после импорта"
         echo "Production-ключ $XROS_GPG_PROD_FPR импортирован в keyring build-env"
-    else
+else
         echo "Пропуск: production GPG не настроен (XROS_GPG_PROD_FPR пуст) — dev-режим"
-    fi
+fi
     
-            # --- шаг 10: mkarchiso внутри build-env rootfs ---------------------------------------
+        # --- шаг 10: mkarchiso внутри build-env rootfs ---------------------------------------
 step "mkarchiso внутри build-env rootfs (штатный archiso 92)"
 # A-39: устаревший SHA256SUMS удаляется вместе со старыми ISO —
 # иначе пересборка сверялась бы со старым хешем (ложный FAIL на шаге 13).
