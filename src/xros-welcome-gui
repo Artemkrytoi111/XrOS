@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
-# XrOS — современное окно приветствия.
-# PyQt6, тёмная тема, фирменная система XrOS 10.11.2026:
-# фон #08080D, акцент #8B00FF, второй акцент #B66AFF.
+# XrOS — окно приветствия (PyQt6, тёмная тема, фирменные токены:
+# фон #08080D, акцент #8B00FF, второй акцент #B66AFF).
 # Запускается из /etc/xdg/autostart/xros-welcome.desktop — это
 # ЕДИНСТВЕННЫЙ механизм автозапуска (Plasma запускает его после
-# готовности графической сессии; работает и в Wayland, и в X11;
-# окружение WAYLAND_DISPLAY/XDG_RUNTIME_DIR наследуется от сессии).
-# systemd user service и ~/.xprofile удалены: service требовал
-# X11-переменные DISPLAY=:0/XAUTHORITY, а .xprofile под Wayland
-# не выполняется; оба дублировали запуск.
+# готовности графической сессии; работает и в Wayland, и в X11).
 # Ручной запуск из меню: xros-welcome-gui --manual (обходит проверку
 # Hidden=true). Один экземпляр — через flock. Переключатель
 # «Запускать при старте» управляет файлом
@@ -19,11 +14,12 @@ import os
 import subprocess
 import sys
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QPixmap
+from PyQt6.QtCore import Qt, QUrl
+from PyQt6.QtGui import QDesktopServices, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -33,7 +29,11 @@ from PyQt6.QtWidgets import (
 )
 
 LOGO = "/usr/share/xros/xros-logo.png"
+DOCS_URL = "https://github.com/Artemkrytoi111/XrOS"
 AUTOSTART = os.path.expanduser("~/.config/autostart/xros-welcome.desktop")
+# Версия — та же, что iso_version в profile/profiledef.sh.
+# При релизе менять в обоих местах (манифест перегенерируется отдельно).
+VERSION = "1.2beta"
 # Diamond — основной установщик (QML); Rust GUI — запасной, если
 # Diamond по какой-то причине отсутствует в системе.
 INSTALLER_CANDIDATES = (("/usr/local/bin/xros-installer-diamond", "diamond"),
@@ -54,16 +54,16 @@ ACCENT = "#8b00ff"
 ACCENT_LIGHT = "#b66aff"
 BG = "#08080d"
 PANEL = "#111018"
+BORDER = "#30283b"
 TEXT = "#f5f3fa"
 DIM = "#a6a0b3"
 
 TEXTS = {
     "ru": {
         "title": "Добро пожаловать в XrOS!",
-        "intro": "Спасибо, что выбрали нашу систему!",
+        "version_line": "Версия {version} • Arch Linux • KDE Plasma",
         "about_text": (
-            "XrOS 1.0 — система на базе Arch Linux\n"
-            "с рабочим столом KDE Plasma.\n\n"
+            "Система на базе Arch Linux с рабочим столом KDE Plasma.\n"
             "Мы надеемся, что вам понравится работать с ней."
         ),
         "docs": "Документация",
@@ -75,10 +75,9 @@ TEXTS = {
     },
     "en": {
         "title": "Welcome to XrOS!",
-        "intro": "Thank you for choosing our system!",
+        "version_line": "Version {version} • Arch Linux • KDE Plasma",
         "about_text": (
-            "XrOS 1.0 — a system based on Arch Linux\n"
-            "with the KDE Plasma desktop.\n\n"
+            "A system based on Arch Linux with the KDE Plasma desktop.\n"
             "We hope you enjoy working with it."
         ),
         "docs": "Documentation",
@@ -96,40 +95,57 @@ class WelcomeWindow(QMainWindow):
         super().__init__()
         self.t = TEXTS.get(lang, TEXTS["ru"])
         self.setWindowTitle("XrOS — " + self.t["title"])
-        self.setFixedSize(640, 460)
+        self.setFixedSize(640, 480)
         self.setStyleSheet(
             f"QMainWindow {{ background: {BG}; }}"
             f"QLabel {{ color: {TEXT}; }}"
             f"QPushButton {{ background: {ACCENT}; color: white; border: none;"
             f" border-radius: 6px; padding: 10px 18px; font-size: 14px; }}"
             f"QPushButton:hover {{ background: {ACCENT_LIGHT}; }}"
-            f"QPushButton:flat {{ background: {PANEL}; color: {TEXT}; }}"
+            f"QPushButton:focus {{ border: 1px solid {ACCENT_LIGHT}; outline: none; }}"
+            f"QPushButton:flat {{ background: {PANEL}; color: {TEXT};"
+            f" border: 1px solid {BORDER}; }}"
+            f"QPushButton:flat:hover {{ background: {BORDER}; }}"
+            f"QPushButton:flat:focus {{ border: 1px solid {ACCENT_LIGHT}; }}"
             f"QCheckBox {{ color: {DIM}; font-size: 13px; }}"
+            f"QCheckBox::indicator {{ width: 16px; height: 16px;"
+            f" border: 1px solid {BORDER}; border-radius: 3px; background: {PANEL}; }}"
+            f"QCheckBox::indicator:checked {{ background: {ACCENT};"
+            f" border: 1px solid {ACCENT}; }}"
         )
 
         central = QWidget()
         self.setCentralWidget(central)
         layout = QVBoxLayout(central)
         layout.setContentsMargins(28, 24, 28, 20)
-        layout.setSpacing(12)
+        layout.setSpacing(10)
 
-        # логотип
+        # hero: логотип, заголовок, версия, акцентная черта
         if os.path.exists(LOGO):
             logo = QLabel()
-            pix = QPixmap(LOGO).scaledToWidth(250, Qt.TransformationMode.SmoothTransformation)
+            pix = QPixmap(LOGO).scaledToWidth(220, Qt.TransformationMode.SmoothTransformation)
             logo.setPixmap(pix)
             logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
             layout.addWidget(logo)
 
         title = QLabel(self.t["title"])
-        title.setStyleSheet("font-size: 24px; font-weight: bold;")
+        title.setStyleSheet("font-size: 26px; font-weight: bold;")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(title)
 
-        intro = QLabel(self.t["intro"])
-        intro.setStyleSheet(f"font-size: 14px; color: {DIM};")
-        intro.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(intro)
+        version = QLabel(self.t["version_line"].format(version=VERSION))
+        version.setStyleSheet(f"font-size: 13px; color: {DIM};")
+        version.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(version)
+
+        divider = QFrame()
+        divider.setFixedSize(120, 2)
+        divider.setStyleSheet(f"background: {ACCENT}; border: none;")
+        divider_row = QHBoxLayout()
+        divider_row.addStretch()
+        divider_row.addWidget(divider)
+        divider_row.addStretch()
+        layout.addLayout(divider_row)
 
         about = QLabel(self.t["about_text"])
         about.setStyleSheet(f"font-size: 14px; color: {TEXT};")
@@ -138,18 +154,13 @@ class WelcomeWindow(QMainWindow):
 
         layout.addStretch()
 
-        # кнопки действий
-        row = QHBoxLayout()
+        # главное действие — на всю ширину
         btn_install = QPushButton(self.t["launch_installer"])
+        btn_install.setStyleSheet("font-size: 15px; padding: 12px 18px;")
         btn_install.clicked.connect(self.launch_installer)
-        row.addWidget(btn_install)
-        btn_about = QPushButton(self.t["about"])
-        btn_about.setFlat(True)
-        btn_about.clicked.connect(self.show_about)
-        row.addWidget(btn_about)
-        layout.addLayout(row)
+        layout.addWidget(btn_install)
 
-        # низ: галочка запуска при старте + закрыть
+        # низ: галочка запуска при старте + второстепенные действия
         bottom = QHBoxLayout()
         self.start_check = QCheckBox(self.t["launch_at_start"])
         # Галочка отражает реальное состояние: автозапуск включён,
@@ -171,6 +182,14 @@ class WelcomeWindow(QMainWindow):
         self.start_check.stateChanged.connect(self.toggle_autostart)
         bottom.addWidget(self.start_check)
         bottom.addStretch()
+        btn_docs = QPushButton(self.t["docs"])
+        btn_docs.setFlat(True)
+        btn_docs.clicked.connect(self.open_docs)
+        bottom.addWidget(btn_docs)
+        btn_about = QPushButton(self.t["about"])
+        btn_about.setFlat(True)
+        btn_about.clicked.connect(self.show_about)
+        bottom.addWidget(btn_about)
         btn_close = QPushButton(self.t["close"])
         btn_close.setFlat(True)
         btn_close.clicked.connect(self.close)
@@ -193,12 +212,15 @@ class WelcomeWindow(QMainWindow):
             return
         self.close()
 
+    def open_docs(self):
+        QDesktopServices.openUrl(QUrl(DOCS_URL))
+
     def show_about(self):
         from PyQt6.QtWidgets import QMessageBox
         QMessageBox.information(
             self,
             self.t["about"],
-            "XrOS 1.0\n\n"
+            f"XrOS {VERSION}\n\n"
             "Arch Linux, KDE Plasma, GRUB.\n"
             "Живой пользователь: xros, компьютер: xros-os.",
         )

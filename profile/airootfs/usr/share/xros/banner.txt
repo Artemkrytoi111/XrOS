@@ -1,1 +1,1 @@
-XrOS 1.0 — на базе Arch Linux.
+XrOS 1.2beta — на базе Arch Linux.
