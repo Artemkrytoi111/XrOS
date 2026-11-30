@@ -105,6 +105,9 @@ if command -v makepkg >/dev/null 2>&1; then
       echo "--- end makepkg output ---"
       bad "makepkg --printsrcinfo $p"
     fi
+    # Временный каталог — свой на каждую итерацию: чистим сразу,
+    # иначе за 5 пакетов останется 5 каталогов в /tmp.
+    [[ $EUID -eq 0 ]] && rm -rf "$_tmp"
   done
 else
   for p in xros-cli xros-installer xros-welcome xros-branding xros-keyring; do
@@ -806,6 +809,11 @@ for p in xros-cli xros-installer xros-welcome xros-branding xros-keyring; do
   fi
 done
 files_tmp=$(mktemp -d)
+# ${var:-} — обязательно: скрипт под set -u, а _tmp может быть не задан
+# (не-root или нет makepkg); без :- trap падал бы с unbound variable
+# и не чистил бы вообще ничего. Явный rm -rf ниже остаётся — это
+# штатный путь, trap страхует досрочный выход.
+trap 'rm -rf "${files_tmp:-}" "${_tmp:-}"' EXIT
 tar xzf repo/xros/os/x86_64/xros.files.tar.gz -C "$files_tmp" 2>/dev/null
 for p in xros-cli xros-installer xros-welcome xros-branding xros-keyring; do
   db_files=$(ls -d "$files_tmp/$p"-*/files 2>/dev/null | head -1)
