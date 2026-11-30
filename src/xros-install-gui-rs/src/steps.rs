@@ -5,7 +5,7 @@ use crate::app::{App, PartMode, DES, FILESYSTEMS, KEYMAPS, TIMEZONES};
 use crate::install;
 use crate::system;
 use crate::theme;
-use egui::{Color32, RichText};
+use egui::RichText;
 
 pub fn show_step(app: &mut App, ui: &mut egui::Ui) {
     match app.step {
@@ -23,7 +23,7 @@ pub fn show_step(app: &mut App, ui: &mut egui::Ui) {
 }
 
 fn title(ui: &mut egui::Ui, text: &str) {
-    ui.label(RichText::new(text).size(20.0).strong().color(Color32::WHITE));
+    ui.label(RichText::new(text).size(20.0).strong().color(theme::TEXT));
     ui.add_space(4.0);
 }
 
@@ -40,16 +40,17 @@ fn show_welcome(app: &mut App, ui: &mut egui::Ui) {
             RichText::new("Добро пожаловать в XrOS")
                 .size(24.0)
                 .strong()
-                .color(Color32::WHITE),
+                .color(theme::TEXT),
         );
     });
     ui.add_space(8.0);
     ui.vertical_centered(|ui| {
         ui.label(
-            "XrOS 1.0 — система на базе Arch Linux\n\n\
+            format!("XrOS Diamond {} — система на базе Arch Linux\n\n\
              Программа установки проведёт вас через несколько шагов:\n\
              выбор места и раскладки, рабочий стол, разметка диска,\n\
              создание пользователя и установка системы с загрузчиком GRUB.",
+             theme::VERSION),
         );
     });
     ui.add_space(18.0);
@@ -197,7 +198,7 @@ fn check_badge(ui: &mut egui::Ui, valid: bool) {
             egui::Align2::CENTER_CENTER,
             "✓",
             egui::FontId::proportional(13.0),
-            Color32::WHITE,
+            theme::TEXT,
         );
     } else {
         ui.painter().circle_stroke(
@@ -270,7 +271,7 @@ fn show_users(app: &mut App, ui: &mut egui::Ui) {
     if !app.sel.userpass.is_empty() && app.sel.userpass.len() < 8 {
         ui.label(
             RichText::new("⚠ Короткий пароль ненадёжен: его легко подобрать. Рекомендуется пароль от 8 символов.")
-                .color(Color32::from_rgb(0xf2, 0xb8, 0x40))
+                .color(theme::WARNING)
                 .size(13.0),
         );
         ui.add_space(6.0);
@@ -297,7 +298,7 @@ fn show_users(app: &mut App, ui: &mut egui::Ui) {
             ui.add_space(4.0);
             ui.label(
                 RichText::new("⚠ Короткий пароль администратора ненадёжен: его легко подобрать. Рекомендуется пароль от 8 символов.")
-                    .color(Color32::from_rgb(0xf2, 0xb8, 0x40))
+                    .color(theme::WARNING)
                     .size(13.0),
             );
         }
@@ -309,7 +310,7 @@ fn show_users(app: &mut App, ui: &mut egui::Ui) {
     );
     if !app.users_error.is_empty() {
         ui.add_space(6.0);
-        ui.label(RichText::new(&app.users_error).color(Color32::from_rgb(0xf0, 0x70, 0x70)).size(13.0));
+        ui.label(RichText::new(&app.users_error).color(theme::ERROR).size(13.0));
     }
 }
 
@@ -395,7 +396,7 @@ fn show_install(app: &mut App, ui: &mut egui::Ui) {
             ui.label(&app.log);
         });
     ui.add_space(6.0);
-    let btn = egui::Button::new(RichText::new("Установить").strong().color(Color32::WHITE))
+    let btn = egui::Button::new(RichText::new("Установить").strong().color(theme::TEXT))
         .fill(theme::ACCENT);
     if ui.add_enabled(!app.installing, btn).clicked() {
         match install::start_install(&mut app.sel) {
@@ -438,14 +439,14 @@ fn show_finish(app: &mut App, ui: &mut egui::Ui) {
             egui::Align2::CENTER_CENTER,
             "✓",
             egui::FontId::proportional(40.0),
-            Color32::WHITE,
+            theme::TEXT,
         );
         ui.add_space(12.0);
         ui.label(
             RichText::new("XrOS успешно установлена")
                 .size(22.0)
                 .strong()
-                .color(Color32::WHITE),
+                .color(theme::TEXT),
         );
         ui.add_space(8.0);
         ui.label(
@@ -456,7 +457,7 @@ fn show_finish(app: &mut App, ui: &mut egui::Ui) {
         ui.checkbox(&mut app.reboot_now, "Перезагрузить компьютер сейчас");
         ui.add_space(12.0);
         let finish = egui::Button::new(
-            RichText::new("Завершить").strong().color(Color32::WHITE),
+            RichText::new("Завершить").strong().color(theme::TEXT),
         )
         .fill(theme::ACCENT)
         .min_size(egui::vec2(160.0, 40.0));
