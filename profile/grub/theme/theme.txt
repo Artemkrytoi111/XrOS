@@ -79,7 +79,7 @@ terminal-box: "terminal_box_*.png"
 + image {
   file = "line.png"
   left = 5%
-  top = 87.5%
+  top = 88%
   width = 90%
   height = 3
 }
@@ -87,7 +87,7 @@ terminal-box: "terminal_box_*.png"
 # Подсказки клавиш (как на референсе; рамки клавиш GRUB-текстом
 # не рисуются — только текст с разделителями).
 + label {
-  top = 90.5%
+  top = 91%
   left = 5%
   width = 55%
   align = "left"
