@@ -307,6 +307,7 @@ fi
 step "Стейджинг исходников в packages/"
 cp "$ROOT/src/xros-install" "$ROOT/packages/xros-installer/xros-install"
 cp "$ROOT/src/xros-welcome-gui" "$ROOT/packages/xros-welcome/xros-welcome-gui"
+cp "$ROOT/src/dpk" "$ROOT/packages/dpk/dpk"
 # Diamond: staged-копия приложения для пакета xros-installer.
 DIAMOND_STAGE="$ROOT/packages/xros-installer/xros-installer-diamond"
 case "$DIAMOND_STAGE" in
@@ -448,6 +449,7 @@ cp "$ROOT/packages/xros-installer/xros-installer-launcher" "$BIN_DIR/xros-instal
 cp "$ROOT/src/xros-install" "$BIN_DIR/xros-install"
 cp "$ROOT/src/xros-welcome" "$BIN_DIR/xros-welcome"
 cp "$ROOT/src/xros-welcome-gui" "$BIN_DIR/xros-welcome-gui"
+cp "$ROOT/src/dpk" "$BIN_DIR/dpk"
 # Diamond: приложение (PyQt6 + QML) — в /usr/local/lib, лаунчер — в bin.
 DIAMOND_SRC="$ROOT/src/xros-installer-diamond"
 DIAMOND_LIB="$PROFILE/airootfs/usr/local/lib/xros-installer-diamond"
