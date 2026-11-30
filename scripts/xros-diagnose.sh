@@ -1500,13 +1500,13 @@ if grep -q '\^(\[0-9a-f\]{64})' scripts/check-iso.sh || grep -q 'BASH_REMATCH' s
 else
   bad "A-39: формат хеша валидируется (64 hex, строгий разбор)"
 fi
-if grep -qF '"$CHECK_ISO" --archiso --require-sha256' scripts/build.sh; then
+if grep -qE '"\$CHECK_ISO" --archiso --require-sha256|/xros/scripts/check-iso\.sh --archiso --require-sha256' scripts/build.sh; then
   ok "A-39: build.sh вызывает check-iso с --require-sha256"
 else
   bad "A-39: build.sh вызывает check-iso с --require-sha256"
 fi
 _sums_line="$(grep -n 'sha256sum.*> SHA256SUMS' scripts/build.sh | head -1 | cut -d: -f1)"
-_check_line="$(grep -nF '"$CHECK_ISO" --archiso --require-sha256' scripts/build.sh | head -1 | cut -d: -f1)"
+_check_line="$(grep -nE '"\$CHECK_ISO" --archiso --require-sha256|/xros/scripts/check-iso\.sh --archiso --require-sha256' scripts/build.sh | head -1 | cut -d: -f1)"
 if [[ -n "$_sums_line" && -n "$_check_line" && "$_sums_line" -lt "$_check_line" ]]; then
   ok "A-39: build.sh создаёт SHA256SUMS ДО проверки"
 else

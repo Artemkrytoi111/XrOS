@@ -651,7 +651,10 @@ echo "SHA256SUMS создан: $OUT/SHA256SUMS"
 # --- шаг 13: финальная проверка --------------------------------------------------------
 step "Финальная проверка гибридного ISO (check-iso.sh --archiso --require-sha256)"
 CHECK_LOG="$OUT/check-iso.log"
-"$CHECK_ISO" --archiso --require-sha256 "$HYBRID" >"$CHECK_LOG" 2>&1 \
+# check-iso.sh требует xorriso, а на хосте его нет (libisoburn только
+# внутри build-env rootfs) — проверка выполняется внутри build-env;
+# проект там смонтирован в /xros, SHA256SUMS рядом с ISO виден.
+"$BUILD_ENV" --exec -- bash /xros/scripts/check-iso.sh --archiso --require-sha256 "/xros/out/$(basename "$HYBRID")" >"$CHECK_LOG" 2>&1 \
     || { cat "$CHECK_LOG" >&2; die "check-iso.sh: есть FAIL (лог: $CHECK_LOG)"; }
 cat "$CHECK_LOG"
 
