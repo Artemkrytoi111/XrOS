@@ -13,7 +13,6 @@ QtObject {
     property color text: "#F5F3FA"        // основной текст
     property color textSecondary: "#A6A0B3" // вторичный текст
     property color border: "#30283B"      // границы
-    property color borderLight: "#453A55" // светлая граница (hover)
     property color danger: "#E5484D"      // ошибки (сдержанный красный)
     property color warning: "#E8A33D"     // предупреждения
 
