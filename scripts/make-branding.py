@@ -57,7 +57,7 @@ import shutil
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-ROOT = os.path.expanduser("~/workspace/xros")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BRANDING = os.path.join(ROOT, "branding")
 GRUB_THEME = os.path.join(ROOT, "profile/grub/theme")
 AIROOTFS_XROS = os.path.join(ROOT, "profile/airootfs/usr/share/xros")
@@ -87,12 +87,14 @@ def _refuse_sapphire_target(path):
     ручная работа владелицы, а не производные Diamond-источников.
     Любая попытка перезаписать их из этого скрипта — громкий отказ,
     а не молчаливая перезапись."""
-    p = os.path.abspath(path)
-    sapphire_roots = [os.path.abspath(GRUB_THEME),
-                      os.path.abspath(AIROOTFS_GRUB_THEME),
-                      os.path.abspath(os.path.join(ROOT, "profile/grub"))]
-    sapphire_files = [os.path.abspath(os.path.join(BRANDING, "grub-bg.png")),
-                      os.path.abspath(os.path.join(BRANDING, "grub-bg.jpg"))]
+    p = os.path.realpath(path)
+    sapphire_roots = [os.path.realpath(GRUB_THEME),
+                      os.path.realpath(AIROOTFS_GRUB_THEME),
+                      os.path.realpath(os.path.join(ROOT, "profile/grub"))]
+    sapphire_files = [os.path.realpath(os.path.join(BRANDING, "grub-bg.png")),
+                      os.path.realpath(os.path.join(BRANDING, "grub-bg.jpg")),
+                      os.path.realpath(os.path.join(AIROOTFS_XROS, "grub-bg.png")),
+                      os.path.realpath(os.path.join(AIROOTFS_XROS, "grub-bg.jpg"))]
     if p in sapphire_files or any(
             p == r or p.startswith(r + os.sep) for r in sapphire_roots):
         raise SystemExit(
