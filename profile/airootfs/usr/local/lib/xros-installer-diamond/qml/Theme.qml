@@ -1,7 +1,7 @@
 pragma Singleton
 import QtQuick
 
-// XrOS 1.0 Diamond — утверждённая палитра системы.
+// XrOS Diamond 1.2beta — утверждённая палитра системы.
 // Никаких других акцентов: только эти цвета.
 QtObject {
     property color bg: "#08080D"          // фон
@@ -16,7 +16,6 @@ QtObject {
     property color borderLight: "#453A55" // светлая граница (hover)
     property color danger: "#E5484D"      // ошибки (сдержанный красный)
     property color warning: "#E8A33D"     // предупреждения
-    property color success: "#8B00FF"     // успех — фиолетовый, как акцент
 
     property int radius: 14               // скругление карточек
     property int radiusSmall: 10

@@ -1,11 +1,16 @@
-// Строки интерфейса XrOS 1.0 Diamond: русский и English.
+// Строки интерфейса XrOS Diamond 1.2beta: русский и English.
 // Язык интерфейса переключается на экране приветствия и действует
 // на весь установщик (боковая панель, кнопки, заголовки экранов).
+// Версия — та же, что iso_version в profile/profiledef.sh.
+// При релизе менять только VERSION здесь (Main.qml и экраны
+// берут её через Strings.VERSION / installer.version).
 .pragma library
+
+var VERSION = "1.2beta";
 
 var strings = {
     "ru": {
-        "appName": "XrOS 1.0 Diamond",
+        "appName": "XrOS Diamond " + VERSION,
         "slogan": "Современная. Быстрая. Удобная.",
         "back": "Назад",
         "next": "Далее",
@@ -29,7 +34,7 @@ var strings = {
         "language": "Язык интерфейса"
     },
     "en": {
-        "appName": "XrOS 1.0 Diamond",
+        "appName": "XrOS Diamond " + VERSION,
         "slogan": "Modern. Fast. Convenient.",
         "back": "Back",
         "next": "Next",
