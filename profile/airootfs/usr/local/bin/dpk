@@ -33,9 +33,21 @@ EOF
 # запускайте его через sudo.
 require_root() {
   if [[ $EUID -ne 0 ]]; then
-    echo "dpk: нужен root — запустите: sudo dpk $*" >&2
+    echo "dpk: нужен root — запустите: sudo dpk $1" >&2
     exit 1
   fi
+}
+
+# pacman вызывается только с `--` перед целями, поэтому любой
+# аргумент с ведущим `-` отклоняется здесь, до вызова pacman.
+reject_flags() {
+  local arg
+  for arg in "$@"; do
+    if [[ $arg == -* ]]; then
+      echo "dpk: флаги pacman запрещены: '$arg'" >&2
+      exit 1
+    fi
+  done
 }
 
 cmd="${1:-}"
@@ -43,38 +55,57 @@ case "$cmd" in
   install)
     shift
     [[ $# -ge 1 ]] || { echo "dpk install: укажите пакет" >&2; exit 1; }
-    require_root install "$@"
-    pacman -S "$@"
+    reject_flags "$@"
+    require_root install
+    pacman -S -- "$@"
     ;;
   remove)
     shift
     [[ $# -ge 1 ]] || { echo "dpk remove: укажите пакет" >&2; exit 1; }
-    require_root remove "$@"
-    pacman -R "$@"
+    reject_flags "$@"
+    require_root remove
+    pacman -R -- "$@"
     ;;
   update|upgrade)
-    require_root update
+    shift
+    if [[ $# -gt 0 ]]; then
+      printf 'dpk %s: лишние аргументы:' "$cmd" >&2
+      printf ' %q' "$@" >&2
+      printf '\n' >&2
+      exit 1
+    fi
+    require_root "$cmd"
     pacman -Syu
     ;;
   search)
     shift
     [[ $# -ge 1 ]] || { echo "dpk search: укажите запрос" >&2; exit 1; }
-    pacman -Ss "$@"
+    reject_flags "$@"
+    pacman -Ss -- "$@"
     ;;
   info)
     shift
     [[ $# -ge 1 ]] || { echo "dpk info: укажите пакет" >&2; exit 1; }
-    if pacman -Qi "$1" >/dev/null 2>&1; then
-      pacman -Qi "$@"
-    else
-      pacman -Si "$@"
-    fi
+    reject_flags "$@"
+    for arg in "$@"; do
+      if pacman -Qi -- "$arg" >/dev/null 2>&1; then
+        pacman -Qi -- "$arg"
+      else
+        pacman -Si -- "$arg"
+      fi
+    done
     ;;
   list)
-    pacman -Q "$@"
+    shift
+    reject_flags "$@"
+    pacman -Q -- "$@"
     ;;
-  --help|-h|help|"")
+  --help|-h|help)
     usage
+    ;;
+  "")
+    usage >&2
+    exit 1
     ;;
   --version|-v)
     echo "dpk $VERSION"
