@@ -13,10 +13,19 @@ pkgrel=1
 pkgdesc="dpk: простая обёртка над pacman (install/remove/update/search)"
 arch=('any')
 license=('custom:XrOS')
-depends=('pacman' 'sudo')
+depends=('pacman')
 source=('dpk')
-sha256sums=('10bbec1e7f6c0a1e36e7128a729064d5a2a5095a0b2d32bc3d5c69737544056b')
+sha256sums=('8b2b6f8a1ae01c983e8e7bb3b4c3554765487edc972b30e7217562288ed3accd')
+
+prepare() {
+  # Staged-копия: src/dpk не должен быть новее неё.
+  if [[ -n $(find "$startdir/../../src/dpk" -newer "$srcdir/dpk" -print -quit) ]]; then
+    error "staged-копия dpk старше src/dpk: скопируйте src/dpk в packages/dpk/dpk"
+    exit 1
+  fi
+}
 
 package() {
   install -Dm755 dpk "$pkgdir/usr/local/bin/dpk"
+  install -Dm644 "$startdir/../../LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

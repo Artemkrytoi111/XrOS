@@ -1689,6 +1689,180 @@ else
   bad "A-40: нет исполняемого scripts/tests/test-gpg-handling.sh"
 fi
 
+# ---------------------------------------------------------------- 27. QML/JS: синтаксис Diamond-установщика (N1, аудит 30.11.2026)
+# Лишняя кавычка после идентификатора в text:-биндинге (было Welcome.qml:32,33
+# и Install.qml:101: installer.version") — на вид валидный QML, но SyntaxError
+# в JS-выражении. qmllint ловит это напрямую; без него — node --check:
+# text:-выражения извлекаются (в т.ч. многострочные тернарные) и проверяются
+# одним вызовом на файл, а strings.js — целиком без QML-директив .pragma/.import
+# (node --check на них даёт SyntaxError даже для корректного файла).
+# Временный файл обязан иметь суффикс .js: Node 24 отказывается проверять
+# файл без JS-расширения (ERR_UNKNOWN_FILE_EXTENSION).
+_qml_roots=(src/xros-installer-diamond/qml profile/airootfs/usr/local/lib/xros-installer-diamond/qml packages/xros-installer/xros-installer-diamond/qml)
+_qml_files=()
+for _qr in "${_qml_roots[@]}"; do
+  while IFS= read -r -d '' _qf; do _qml_files+=("$_qf"); done < <(find "$_qr" -name '*.qml' -print0 2>/dev/null)
+done
+if [[ ${#_qml_files[@]} -eq 0 ]]; then
+  skip "QML-синтаксис Diamond-установщика (N1)" "QML-файлы не найдены"
+elif command -v qmllint >/dev/null 2>&1; then
+  _qml_bad=0
+  for _qf in "${_qml_files[@]}"; do
+    qmllint "$_qf" >/dev/null 2>&1 || { echo "  qmllint FAIL: $_qf"; _qml_bad=1; }
+  done
+  if [[ $_qml_bad -eq 0 ]]; then ok "qmllint: QML-файлы Diamond-установщика корректны"; else bad "qmllint: ошибка синтаксиса QML (см. выше)"; fi
+elif command -v node >/dev/null 2>&1; then
+  _qml_check_js="$(mktemp --suffix=.js)"
+  cat > "$_qml_check_js" <<'NODE_EOF'
+'use strict';
+const fs = require('fs');
+const { spawnSync } = require('child_process');
+const os = require('os');
+const path = require('path');
+const END_OP = new Set(['?', ':', '+', '-', '*', '/', '%', ',', '.', '&', '|', '=', '!', '<', '>', '(', '[', '{']);
+const START_CONT = new Set(['?', ':', '+', '-', '*', '/', '%', ',', '.', '&', '|', '=', '!', '<', '>', '(', '[']);
+const START_CLOSE = new Set([')', ']', '}']);
+function scan(src) {
+  let depth = 0, q = null, esc = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (q) {
+      if (esc) { esc = false; continue; }
+      if (c === '\\') { esc = true; continue; }
+      if (c === q) q = null;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') { q = c; continue; }
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') depth--;
+  }
+  return { depth, unterminated: q !== null };
+}
+function cutAtSemicolon(src) {
+  let depth = 0, q = null, esc = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (q) {
+      if (esc) esc = false;
+      else if (c === '\\') esc = true;
+      else if (c === q) q = null;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') { q = c; continue; }
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') depth--;
+    else if (c === ';' && depth === 0) return src.slice(0, i);
+  }
+  return null;
+}
+function extractBindings(text) {
+  const lines = text.split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*\/\//.test(lines[i])) continue;
+    if (/^\s*(readonly\s+)?property\b/.test(lines[i])) continue;
+    const m = lines[i].match(/(?:^|[{;\s])text\s*:\s*(.*)$/);
+    if (!m) continue;
+    let expr = m[1];
+    const startLine = i + 1;
+    let cut = cutAtSemicolon(expr);
+    if (cut !== null) { out.push({ line: startLine, expr: cut }); continue; }
+    let j = i;
+    for (;;) {
+      const st = scan(expr);
+      const trimmed = expr.trimEnd();
+      const lastCh = trimmed.length ? trimmed[trimmed.length - 1] : '';
+      const next = lines[j + 1];
+      if (next === undefined) break;
+      const firstCh = next.trimStart()[0] || '';
+      const endsOp = END_OP.has(lastCh);
+      const startsCont = START_CONT.has(firstCh) || (START_CLOSE.has(firstCh) && st.depth > 0);
+      if ((st.depth > 0 || st.unterminated || endsOp || startsCont) && next.trim() !== '') {
+        j++;
+        expr += '\n' + lines[j];
+        cut = cutAtSemicolon(expr);
+        if (cut !== null) { expr = cut; break; }
+        continue;
+      }
+      break;
+    }
+    i = j;
+    out.push({ line: startLine, expr });
+  }
+  return out;
+}
+let failed = 0;
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qml-check-'));
+for (const file of process.argv.slice(2)) {
+  const text = fs.readFileSync(file, 'utf8');
+  const bindings = extractBindings(text);
+  if (bindings.length === 0) continue;
+  const tmp = path.join(tmpDir, 'batch.js');
+  const tmpLines = [];
+  for (const b of bindings) {
+    tmpLines.push('// ' + file + ':' + b.line);
+    tmpLines.push('void (' + b.expr + ');');
+  }
+  fs.writeFileSync(tmp, tmpLines.join('\n') + '\n');
+  const r = spawnSync(process.execPath, ['--check', tmp], { encoding: 'utf8' });
+  if (r.status !== 0) {
+    failed++;
+    for (const b of bindings) {
+      try {
+        new Function('return (' + b.expr + ')');
+      } catch (e) {
+        console.log(file + ':' + b.line + ': ' + (e.message || e));
+      }
+    }
+  }
+}
+fs.rmSync(tmpDir, { recursive: true, force: true });
+process.exit(failed ? 1 : 0);
+NODE_EOF
+  if _qml_out="$(node "$_qml_check_js" "${_qml_files[@]}" 2>&1)"; then
+    ok "node --check: text:-выражения во всех QML-копиях корректны (N1)"
+  else
+    echo "$_qml_out"; bad "node --check: ошибка синтаксиса в text:-выражениях QML (см. выше, N1)"
+  fi
+  rm -f "$_qml_check_js"
+else
+  skip "QML-синтаксис Diamond-установщика (N1)" "нет ни qmllint, ни node на этом хосте"
+fi
+# strings.js — всегда через node (qmllint .js не проверяет); .pragma/.import —
+# QML-директивы, их надо срезать, иначе node --check даёт SyntaxError всегда.
+if command -v node >/dev/null 2>&1; then
+  _js_bad=0; _js_n=0
+  for _qr in "${_qml_roots[@]}"; do
+    _sj="$_qr/strings.js"
+    [[ -f "$_sj" ]] || continue
+    _js_n=$((_js_n+1))
+    _sj_tmp="$(mktemp --suffix=.js)"
+    sed '/^[[:space:]]*\.pragma[[:space:]]/d; /^[[:space:]]*\.import[[:space:]]/d' "$_sj" > "$_sj_tmp"
+    node --check "$_sj_tmp" >/dev/null 2>&1 || { echo "  node --check FAIL: $_sj"; _js_bad=1; }
+    rm -f "$_sj_tmp"
+  done
+  if [[ $_js_n -eq 0 ]]; then
+    skip "node --check strings.js" "strings.js не найден"
+  elif [[ $_js_bad -eq 0 ]]; then
+    ok "node --check: strings.js во всех копиях корректен"
+  else
+    bad "node --check: ошибка синтаксиса strings.js (см. выше)"
+  fi
+else
+  skip "node --check strings.js" "node не установлен на этом хосте"
+fi
+
+# ---------------------------------------------------------------- 28. Паритет dpk (канон: src/, как xros-install в разд. 15)
+if [[ -f src/dpk && -f packages/dpk/dpk && -f profile/airootfs/usr/local/bin/dpk ]]; then
+  if cmp -s src/dpk packages/dpk/dpk && cmp -s src/dpk profile/airootfs/usr/local/bin/dpk; then
+    ok "dpk синхронен (src == airootfs == пакет)"
+  else
+    bad "dpk расходится (src != airootfs или src != пакет)"
+  fi
+else
+  skip "dpk синхронен (src == airootfs == пакет)" "нет всех трёх копий dpk"
+fi
+
 echo
 echo "Итого: PASS=$PASS FAIL=$FAIL SKIP=$SKIP NOT CONFIGURED=$NCFG"
 if [[ $FAIL -gt 0 ]]; then

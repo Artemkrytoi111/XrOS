@@ -52,8 +52,21 @@ Item {
         return username !== "" && usernameError() === ""
     }
     function hostnameValid() {
-        return /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$/.test(hostname) &&
+        // N14: sethostname/systemd — не длиннее 63 символов
+        // (лимит метки RFC 1035); maximumLength: 63 в поле ниже —
+        // только UI-ограничение, без этой проверки длинное имя
+        // из сохранённых настроек проходило бы validate().
+        return hostname.length <= 63 &&
+               /^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$/.test(hostname) &&
                hostname.indexOf("..") < 0 && hostname.indexOf(".-") < 0 && hostname.indexOf("-.") < 0
+    }
+    function hostnameError() {
+        if (hostname === "") return ""
+        if (hostname.length > 63)
+            return installer.uiLang === "en" ? "Computer name must be at most 63 characters" : "Имя компьютера — не длиннее 63 символов"
+        if (!hostnameValid())
+            return installer.uiLang === "en" ? "Only latin letters, digits, dots and hyphens" : "Только латиница, цифры, точки и дефисы"
+        return ""
     }
     function validate() {
         // П.3 (XrOS 1.1): минимум пароля A-26 (8 символов) снят по
@@ -161,10 +174,13 @@ Item {
                     onTextChanged: { hostname = text.replace(/[^a-zA-Z0-9.-]/g, ""); applyAll() }
                     background: Rectangle {
                         radius: Theme.radiusSmall; color: Theme.card
-                        border { color: parent.activeFocus ? Theme.accent : Theme.border; width: 1 }
+                        border { color: parent.activeFocus ? Theme.accent : (hostname !== "" && !hostnameValid() ? Theme.danger : Theme.border); width: 1 }
                     }
                 }
-                Text { text: " "; color: Theme.danger; font.pixelSize: 12 }
+                Text {
+                    text: hostnameError() === "" ? " " : hostnameError()
+                    color: Theme.danger; font.pixelSize: 12
+                }
             }
             // Автовход.
             ColumnLayout {

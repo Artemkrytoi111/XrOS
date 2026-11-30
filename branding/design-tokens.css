@@ -31,7 +31,6 @@
 :root {
   --xros-card: #14121c;        /* карточки (QML: Theme.card) */
   --xros-accent-soft: #2a1245; /* мягкая подложка акцента (QML) */
-  --xros-border-light: #453a55; /* светлая граница, hover (QML) */
   --xros-danger: #e5484d;      /* ошибки, кнопки отмены (QML) */
   --xros-warning: #e8a33d;     /* предупреждения (QML + Rust, единый) */
   --xros-accent-dark: #5a00b8; /* нажатое состояние кнопок (Rust) */
