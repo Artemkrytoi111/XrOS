@@ -28,7 +28,7 @@ jobs:
         # в минимальном archlinux:latest diff нет (не входит в base).
 
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Configure git and renormalize
         run: |
@@ -43,12 +43,19 @@ jobs:
           # packages/ (там они — артефакты сборки). Выбор свежего пакета —
           # по версии (sort -V), а не по mtime: ls -t ловил несвежий пакет
           # (см. A-05, коммит 740470b).
-          for pkg in xros-cli xros-installer xros-welcome xros-branding xros-keyring; do
+          for pkg in xros-cli xros-installer xros-welcome xros-branding xros-keyring dpk; do
             rm -f "repo/xros/os/x86_64/$pkg"-*.pkg.tar.zst "repo/xros/os/x86_64/$pkg"-*.pkg.tar.zst.sig
             newest=$(ls "packages/$pkg"/*.pkg.tar.zst | sort -V | tail -1)
             echo "$pkg -> $newest"
             cp "$newest" repo/xros/os/x86_64/
             chmod 644 "repo/xros/os/x86_64/$(basename "$newest")"
+            # N3: подпись пакета — вместе с пакетом, если она есть
+            # в packages/ (офлайн-подписание); отсутствие .sig —
+            # не ошибка, пакет подпишут позже.
+            if [[ -f "$newest.sig" ]]; then
+              cp "$newest.sig" repo/xros/os/x86_64/
+              chmod 644 "repo/xros/os/x86_64/$(basename "$newest").sig"
+            fi
           done
           ls -la repo/xros/os/x86_64/*.pkg.tar.zst
 
@@ -58,6 +65,15 @@ jobs:
           repo-add xros.db.tar.gz *.pkg.tar.zst
           echo "DB packages:"
           tar tzf xros.db.tar.gz | grep '/$'
+          # N3: repo-add пересоздал БД — старая подпись недействительна.
+          # Удаляем stale .sig БД и их alias-копии, иначе в коммит
+          # попадёт подпись чужой БД: pacman её отвергнет, а вид
+          # «подписано» введёт в заблуждение. Алиасы пересоздаёт
+          # офлайн-подписание (sign-repo-offline.sh).
+          rm -f xros.db.tar.gz.sig xros.files.tar.gz.sig xros.db.sig xros.files.sig
+          # N8: repo-add сохраняет прежнюю БД как *.old / *.old.sig;
+          # git add -f ниже коммитит их несмотря на .gitignore.
+          rm -f *.old*
 
       - name: Sync repo snapshot in airootfs
         run: |
@@ -76,7 +92,9 @@ jobs:
           chmod -R g-w profile/airootfs
           chmod 750 profile/airootfs/root
       - name: Install diagnose deps
-        run: pacman -Sy --noconfirm base-devel python shellcheck rust grub python-pillow
+        # gnupg: гейт подписей в шаге Verify (N3) — verify-repo-signatures.sh
+        # и xros-gpg-check проверяют подписи через gpg.
+        run: pacman -Sy --noconfirm base-devel python shellcheck rust grub python-pillow gnupg
       - name: Fetch Rust dependencies (diagnose runs cargo --offline)
         run: |
           cargo fetch --manifest-path src/xros-cli/Cargo.toml
@@ -95,6 +113,35 @@ jobs:
             echo "rebuild-repo-db: diagnose нашёл FAIL помимо устаревших хэшей пакетов" >&2
             grep '^FAIL' /tmp/diag.log >&2
             exit 1
+          fi
+          # N3: гейт подписей репозитория (production-ключ из xros-gpg.conf).
+          # После repo-add подпись БД заведомо stale и удалена (шаг
+          # Rebuild repo DB) — её отсутствие здесь ожидаемо, БД
+          # переподписывается офлайн владельцем. Пакеты без .sig тоже
+          # допустимы: их подписывают офлайн после публикации БД.
+          # Недопустима только НЕВЕРНАЯ подпись — присутствующая, но
+          # не проходящая проверку production-ключом (признак подмены).
+          # Поэтому verify-repo-signatures.sh запускается всегда, а его
+          # провал считается фатальным, только если в выводе есть
+          # что-то кроме строк об отсутствующих подписях и OK-строк
+          # (включая OK от xros-gpg-check, который скрипт вызывает).
+          . profile/airootfs/usr/share/xros/xros-gpg.conf
+          if [[ -z "${XROS_GPG_PROD_FPR:-}" ]]; then
+            echo "verify-repo-signatures: production GPG не настроен (FPR пуст) — проверка подписей пропущена"
+          else
+            _key="${XROS_GPG_PROD_KEY:-xros-gpg-prod/xros-public.key}"
+            _verify_log="$(mktemp)"
+            if ./scripts/verify-repo-signatures.sh repo/xros/os/x86_64 "$_key" "$XROS_GPG_PROD_FPR" >"$_verify_log" 2>&1; then
+              echo "verify-repo-signatures: все подписи пакетов и БД валидны"
+            elif [[ ! -s "$_verify_log" ]] || grep -vE '^verify-repo-signatures: (OK: |нет подписи: )|^xros-gpg-check: OK: ' "$_verify_log" | grep -q .; then
+              echo "rebuild-repo-db: проверка подписей репозитория провалилась" >&2
+              cat "$_verify_log" >&2
+              exit 1
+            else
+              cat "$_verify_log"
+              echo "verify-repo-signatures: неверных подписей нет; недостающие .sig (пакеты без подписи, удалённая stale-подпись БД) создаст офлайн-подписание"
+            fi
+            rm -f "$_verify_log"
           fi
 
       - name: Commit and push if changed

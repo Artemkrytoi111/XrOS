@@ -6,6 +6,10 @@ build-env/
 # приватные ключи и сертификаты, окружение, учётки, бэкапы подписей.
 *.pem
 *.key
+*.asc
+*.gpg
+*.kbx
+private-keys-v1.d/
 .env*
 *credentials*
 *secret*

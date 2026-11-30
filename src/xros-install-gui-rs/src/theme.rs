@@ -9,7 +9,17 @@
 use egui::{Color32, FontFamily, FontId, TextStyle, Visuals};
 
 // Версия — та же, что iso_version в profile/profiledef.sh.
-// При релизе менять только здесь (и в strings.js для QML).
+// Она живёт НЕ в одном месте: при релизе менять во всех шести:
+// 1. здесь: theme.rs VERSION
+// 2. src/xros-installer-diamond/qml/strings.js VERSION
+// 3. src/xros-welcome-gui VERSION
+// 4. profile/profiledef.sh iso_version
+// 5. profile/airootfs/root/customize_airootfs.sh (os-release:
+//    PRETTY_NAME, BUILD_ID, VERSION, VERSION_ID, IMAGE_VERSION)
+// 6. branding/banner.txt (копии в airootfs и пакет раскладывает
+//    scripts/make-branding.py).
+// Копии в packages/ и profile/airootfs/ — staged-зеркала src,
+// их пересоздаёт scripts/build.sh, руками не править.
 pub const VERSION: &str = "1.2beta";
 
 // акцент — фиолетовый неон, второй акцент — светлый неон (hover, ссылки)
