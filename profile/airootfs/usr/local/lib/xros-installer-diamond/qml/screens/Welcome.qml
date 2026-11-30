@@ -29,8 +29,8 @@ Item {
         Text {
             Layout.alignment: Qt.AlignHCenter
             text: installer.uiLang === "en"
-                  ? "Welcome to XrOS Diamond " + installer.version"
-                  : "Добро пожаловать в XrOS Diamond " + installer.version"
+                  ? "Welcome to XrOS Diamond " + installer.version
+                  : "Добро пожаловать в XrOS Diamond " + installer.version
             color: Theme.text
             font { pixelSize: 30; bold: true }
             horizontalAlignment: Text.AlignHCenter
