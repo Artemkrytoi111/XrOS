@@ -75,8 +75,11 @@ usage() {
   --force          перегенерировать BIOS El Torito, даже если он уже есть
   --label LABEL    метка тома ISO и поиска в early-config (по умолчанию:
                    метка входного ISO; если её нет — XROS_202611)
-  --work-dir DIR   рабочий каталог (по умолчанию mktemp в /tmp;
-                   указанный каталог никогда не удаляется)
+  --work-dir DIR   рабочий каталог (по умолчанию mktemp рядом
+                   с входным ISO — на диске; /tmp не используется:
+                   внутри build-env это tmpfs ~790 МБ, а распаковка
+                   требует места ~размера ISO; указанный каталог
+                   никогда не удаляется)
   --keep-work      не удалять рабочий каталог
   --in-rootfs      (внутренний флаг) выполнять работу внутри rootfs
 EOF
@@ -174,7 +177,10 @@ if [[ -n "$WORK_DIR" ]]; then
     WORK="$WORK_DIR"
     mkdir -p "$WORK"
 else
-    WORK="$(mktemp -d /tmp/xros-postprocess.XXXXXX)"
+    # Рядом с входным ISO — тот же диск, что и выход: /tmp внутри
+    # build-env — tmpfs ~790 МБ (systemd-nspawn, 10% RAM), распаковка
+    # ISO на 2,4 ГБ там не помещается (падало на airootfs.sfs).
+    WORK="$(mktemp -d "$(dirname "$ISO_ABS")/.xros-postprocess.XXXXXX")"
     [[ "$KEEP_WORK" -eq 0 ]] && trap 'rm -rf "$WORK"' EXIT
 fi
 if [[ "$IN_PLACE" -eq 1 ]]; then
@@ -246,6 +252,13 @@ else
 fi
 
 # --- 3. распаковка дерева ISO -------------------------------------------------
+# Предварительная проверка места: дерево ISO ~ размера ISO, плюс
+# efiboot.img из шага 2. Без неё нехватка места даёт невнятную
+# ошибку xorriso («No such file or directory» при записи airootfs.sfs).
+ISO_SIZE="$(stat -c%s "$ISO_ABS")"
+WORK_AVAIL="$(df --output=avail -B1 "$WORK" | tail -n1)"
+NEED="$(( ISO_SIZE + 128 * 1024 * 1024 ))"
+[[ "$WORK_AVAIL" -ge "$NEED" ]] || die "в $WORK свободно $(( WORK_AVAIL / 1024 / 1024 )) МиБ, а для распаковки ISO ($(( ISO_SIZE / 1024 / 1024 )) МиБ) нужно минимум $(( NEED / 1024 / 1024 )) МиБ — укажите --work-dir на диске с местом"
 log "== 3. Распаковка дерева ISO =="
 TREE="$WORK/tree"
 mkdir -p "$TREE"
