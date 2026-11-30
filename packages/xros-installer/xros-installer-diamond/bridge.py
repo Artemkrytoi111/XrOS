@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""XrOS 1.0 Diamond — премиальный графический установщик (PyQt6 + QML).
+"""XrOS Diamond 1.2beta — премиальный графический установщик (PyQt6 + QML).
 
 Мост между QML-интерфейсом и bash-движком src/xros-install.
 Контракт с движком — как у старого GUI (xros-install-gui-rs):
