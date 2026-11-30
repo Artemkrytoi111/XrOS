@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Экран 8 — Завершение «XrOS 1.0 Diamond успешно установлена!».
+// Экран 8 — Завершение «XrOS Diamond 1.2beta успешно установлена!».
 // Чекбокс «Перезагрузить компьютер сейчас» включён по умолчанию.
 // «Завершить»: с чекбоксом — перезагрузка (bridge.rebootSystem),
 // без — просто закрыть установщик, остаться в Live.
@@ -44,10 +44,10 @@ Item {
         Text {
             Layout.alignment: Qt.AlignHCenter
             text: installer.uiLang === "en"
-                  ? "XrOS 1.0 Diamond installed successfully!"
-                  : "XrOS 1.0 Diamond успешно установлена!"
+                  ? "XrOS Diamond " + installer.version + " installed successfully!"
+                  : "XrOS Diamond " + installer.version + " успешно установлена!"
             color: Theme.text
-            font { pixelSize: 28; bold: true }
+            font { pixelSize: 26; bold: true }
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
         }
