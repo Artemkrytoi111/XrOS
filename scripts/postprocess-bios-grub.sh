@@ -214,7 +214,7 @@ fi
 log "/boot/grub/grub.cfg: есть"
 APPID="$(xorriso -indev "$ISO_ABS" -pvd_info 2>/dev/null | sed -n 's/^App Id *: //p' | head -1)"
 PUBLISHER="$(xorriso -indev "$ISO_ABS" -pvd_info 2>/dev/null | sed -n 's/^Publisher Id *: //p' | head -1)"
-[[ -n "$APPID" ]] || APPID="XrOS 1.0"
+[[ -n "$APPID" ]] || APPID="XrOS Diamond 1.2beta"
 [[ -n "$PUBLISHER" ]] || PUBLISHER="XrOS"
 log "Application id: $APPID; Publisher: $PUBLISHER"
 

@@ -1163,10 +1163,16 @@ gui_sha=$(sha256sum packages/xros-installer/xros-install-gui 2>/dev/null | cut -
 # GUI с 96df68ea… на 2dec9937…; CLI не менялся (66ea4b96…).
 # 28.11.2026: пересборка build-binaries #15 (P1-6: лимит имени в Rust GUI) —
 # GUI с 2dec9937… на d6d8b0b9…; CLI не менялся (66ea4b96…).
-if [[ "$gui_sha" == "d6d8b0b965330cd06004ed0ca074169bda66648cd3ae2c1ec622f600f13128f9" ]]; then
-  ok "xros-install-gui (пакет): sha256 d6d8b0b9… (пересобран из актуальных исходников)"
+# 30.11.2026: пересборка (дизайн-аудит: токены, версия 1.2beta, WARNING/ERROR) —
+# GUI с d6d8b0b9… на 8df544b9…; CLI не менялся (66ea4b96…).
+# 30.11.2026: пересборка (остатки версии 1.0: заголовок app.rs, os-release) —
+# GUI с 8df544b9… на 4eab0425…; CLI не менялся (66ea4b96…).
+# 30.11.2026: пересборка build-binaries #19 на ветке PR #32 —
+# GUI с 4eab0425… на 203d9b8c…; CLI не менялся (66ea4b96…).
+if [[ "$gui_sha" == "203d9b8cbc6e4ad5b7c52f1c494e82d8f2edf2a2dba00f350a9eb350e2890ecf" ]]; then
+  ok "xros-install-gui (пакет): sha256 203d9b8c… (пересобран из актуальных исходников)"
 else
-  bad "xros-install-gui (пакет): sha256 не совпадает с зафиксированным d6d8b0b9…"
+  bad "xros-install-gui (пакет): sha256 не совпадает с зафиксированным 203d9b8c…"
 fi
 cli_sha=$(sha256sum packages/xros-cli/xros 2>/dev/null | cut -d' ' -f1)
 if [[ "$cli_sha" == "66ea4b964df6245b745ac95d8e10c8a98bde2ea8d18b6f50dfc052ec5c7aa9ae" ]]; then

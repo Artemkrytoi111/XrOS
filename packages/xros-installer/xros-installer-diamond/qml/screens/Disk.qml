@@ -391,7 +391,7 @@ Item {
                 text: installer.uiLang === "en" ? "Yes, I confirm" : "Да, подтверждаю"
                 DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
                 background: Rectangle { radius: Theme.radiusSmall; color: Theme.danger }
-                contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 15; horizontalAlignment: Text.AlignHCenter }
+                contentItem: Text { text: parent.text; color: Theme.text; font.pixelSize: 15; horizontalAlignment: Text.AlignHCenter }
             }
             Button {
                 text: installer.uiLang === "en" ? "Back" : "Назад"

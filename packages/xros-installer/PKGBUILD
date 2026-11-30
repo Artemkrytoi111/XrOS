@@ -14,7 +14,7 @@
 
 pkgname=xros-installer
 pkgver=1.0
-pkgrel=6
+pkgrel=8
 pkgdesc="Установщик XrOS: консольный, графический Diamond (QML) и запасной Rust GUI"
 arch=('x86_64')
 license=('custom:XrOS')
@@ -26,8 +26,8 @@ options=('!debug' '!strip')
 source=('xros-install'
         'xros-install-gui'
          'xros-installer-launcher')
-sha256sums=('29048606d9f7d497304290df2fc6b973723fbfe6db31c6285e7eac6abdf75d54'
-            'd6d8b0b965330cd06004ed0ca074169bda66648cd3ae2c1ec622f600f13128f9'
+sha256sums=('fbb470f894f87aa14d0a89bd2a1f0f760856529abf7fa41b7875e9fd3ebfd705'
+            '203d9b8cbc6e4ad5b7c52f1c494e82d8f2edf2a2dba00f350a9eb350e2890ecf'
              '4ed65ac1a2a9cb2fa173a55f2671db55eb392655e1e09bd15da615640102aee3')
 # Diamond (каталог, НЕ в source=): makepkg не умеет каталог как источник
 # («not found in the build directory») — staged-каталог лежит рядом
