@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""XrOS 1.0 Diamond — точка входа установщика (PyQt6 + QML).
+"""XrOS Diamond 1.2beta — точка входа установщика (PyQt6 + QML).
 
 Запуск из окна приветствия (src/xros-welcome):
     sudo /usr/local/bin/xros-installer-diamond
@@ -37,7 +37,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def main() -> int:
     app = QGuiApplication(sys.argv[:1])
-    app.setApplicationName("XrOS 1.0 Diamond")
+    app.setApplicationName("XrOS Diamond 1.2beta")
     app.setOrganizationName("XrOS")
 
     engine = QQmlApplicationEngine()
