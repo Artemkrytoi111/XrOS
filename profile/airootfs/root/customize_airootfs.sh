@@ -134,20 +134,21 @@ chown -R xros:xros /home/xros
 
 # --- os-release XrOS ---
 # URL не публикуем: домена проекта пока нет.
+# Версия — та же, что iso_version в profile/profiledef.sh.
 cat > /usr/lib/os-release <<'OS_EOF'
 NAME="XrOS"
-PRETTY_NAME="XrOS 1.0"
+PRETTY_NAME="XrOS Diamond 1.2beta"
 ID=xros
 ID_LIKE=arch
-BUILD_ID=1.0
-VERSION="1.0"
-VERSION_ID="1.0"
+BUILD_ID=1.2beta
+VERSION="1.2beta"
+VERSION_ID="1.2beta"
 XROS_DESKTOP="KDE Plasma"
 XROS_BOOTLOADER="GRUB"
 ANSI_COLOR="38;2;139;0;255"
 LOGO=xros
 IMAGE_ID=xros
-IMAGE_VERSION=1.0
+IMAGE_VERSION=1.2beta
 OS_EOF
 ln -sf /usr/lib/os-release /etc/os-release
 

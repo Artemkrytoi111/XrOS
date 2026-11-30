@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "strings.js" as Strings
 
-// XrOS 1.0 Diamond — оболочка установщика.
+// XrOS Diamond 1.2beta — оболочка установщика.
 // Боковая панель (логотип, название, шаги) + центральная область
 // + нижняя панель (Назад / основное действие / Отмена).
 // ОБЩЕГО ПРОГРЕССА НЕТ: ни полосы, ни процента — только шаги.
@@ -14,8 +14,12 @@ ApplicationWindow {
     height: 720
     minimumWidth: 1024
     minimumHeight: 600
-    title: "XrOS 1.0 Diamond"
+    title: "XrOS Diamond " + version
     color: Theme.bg
+
+    // Версия — одна константа (strings.js VERSION); экраны берут
+    // её через installer.version, а не литералами.
+    readonly property string version: Strings.VERSION
 
     property string uiLang: "ru"
     property int currentStep: 0
@@ -78,18 +82,15 @@ ApplicationWindow {
             anchors { fill: parent; margins: 24 }
             spacing: 0
 
-            // Логотип X (векторный, без картинки).
-            Rectangle {
+            // Логотип — настоящий знак из xros-branding
+            // (xros-logo-small.png сделан именно для сайдбара).
+            Image {
                 Layout.alignment: Qt.AlignHCenter
-                width: 84; height: 84; radius: 20
-                color: Theme.accentSoft
-                border { color: Theme.accent; width: 2 }
-                Text {
-                    anchors.centerIn: parent
-                    text: "X"
-                    color: Theme.accent2
-                    font { pixelSize: 52; bold: true; family: "Sans" }
-                }
+                width: 160; height: 110
+                source: "file:///usr/share/xros/xros-logo-small.png"
+                sourceSize: Qt.size(320, 220)
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
             }
             Item { Layout.preferredHeight: 16 }
             Text {
@@ -281,7 +282,7 @@ ApplicationWindow {
                 DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
                 onClicked: cancelDialog.accept()
                 background: Rectangle { radius: Theme.radiusSmall; color: Theme.danger }
-                contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 15; horizontalAlignment: Text.AlignHCenter }
+                contentItem: Text { text: parent.text; color: Theme.text; font.pixelSize: 15; horizontalAlignment: Text.AlignHCenter }
             }
             Button {
                 text: tr("cancelNo")
