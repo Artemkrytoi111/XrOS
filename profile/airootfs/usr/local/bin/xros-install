@@ -1243,16 +1243,28 @@ else
   [[ -n "$KEYMAP" ]] || KEYMAP="ru"
 
   # --- 3. Пользователь ---
-  HOSTNAME=$(dialog --backtitle "$BACKTITLE" --title "$TITLE" --inputbox "Имя компьютера:" 9 50 "xros-os" 2>&1 >/dev/tty)
-  [[ -n "$HOSTNAME" ]] || HOSTNAME="xros-os"
-  # Имя компьютера — только безопасные символы: перевод строки или
-  # пробелы из диалога сломали бы /etc/hostname и /etc/hosts
-  # (в неинтерактивном режиме та же чистка есть с первого аудита).
-  HOSTNAME=$(printf '%s' "$HOSTNAME" | tr -cd 'a-zA-Z0-9.-')
-  if ! [[ "$HOSTNAME" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ ]] \
-     || [[ "$HOSTNAME" == *..* || "$HOSTNAME" == *.-* || "$HOSTNAME" == *-. ]]; then
-    HOSTNAME="xros-os"
-  fi
+  # N14/H7: имя компьютера — в цикле: слишком длинное имя отклоняется
+  # с объяснением и переспрашивается, как имя пользователя ниже
+  # (sethostname/systemd — не длиннее 63 символов, лимит метки RFC 1035).
+  while true; do
+    HOSTNAME=$(dialog --backtitle "$BACKTITLE" --title "$TITLE" --inputbox "Имя компьютера:" 9 50 "xros-os" 2>&1 >/dev/tty)
+    [[ -n "$HOSTNAME" ]] || HOSTNAME="xros-os"
+    # Имя компьютера — только безопасные символы: перевод строки или
+    # пробелы из диалога сломали бы /etc/hostname и /etc/hosts
+    # (в неинтерактивном режиме та же чистка есть с первого аудита).
+    HOSTNAME=$(printf '%s' "$HOSTNAME" | tr -cd 'a-zA-Z0-9.-')
+    if ! [[ "$HOSTNAME" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ ]] \
+       || [[ "$HOSTNAME" == *..* || "$HOSTNAME" == *.-* || "$HOSTNAME" == *-. ]]; then
+      HOSTNAME="xros-os"
+    fi
+    # sethostname/systemd не принимает имя длиннее 64 байт — переспрашиваем,
+    # а не падаем после стирания диска (как имя пользователя ниже).
+    if [[ ${#HOSTNAME} -gt 63 ]]; then
+      dialog --backtitle "$BACKTITLE" --title "$TITLE" --msgbox "Имя компьютера не длиннее 63 символов. Выберите короче." 8 55
+      continue
+    fi
+    break
+  done
   # A-31: имя пользователя — в цикле: зарезервированное системное имя
   # отклоняется с объяснением, а не падает молча (см. xros_reserved_user).
   while true; do
