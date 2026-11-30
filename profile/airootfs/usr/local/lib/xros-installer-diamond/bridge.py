@@ -11,6 +11,7 @@
 import ctypes
 import json
 import os
+import re
 import errno
 import shlex
 import signal
@@ -290,6 +291,24 @@ class InstallerBridge(QObject):
             return "Имя пользователя — не длиннее 32 символов."
         return ""
 
+    @pyqtSlot(str, result=str)
+    def checkHostname(self, hostname: str) -> str:
+        """Проверка имени компьютера (N14, симметрично checkUsername):
+        "" — всё в порядке, иначе текст ошибки для показа в форме.
+        Те же правила, что в hostnameValid() из User.qml и в движке
+        (RFC 1035/1123): не длиннее 63 символов, только латиница,
+        цифры, точки и дефисы, без точек/дефисов по краям и без
+        двойных точек."""
+        h = hostname or ""
+        if not h:
+            return "Введите имя компьютера."
+        if len(h) > 63:
+            return "Имя компьютера — не длиннее 63 символов."
+        if not re.fullmatch(r"[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?", h) \
+                or ".." in h or ".-" in h or "-." in h:
+            return "Имя компьютера: только латиница, цифры, точки и дефисы."
+        return ""
+
     # ---------- часовые пояса и раскладки ----------
     @pyqtSlot(result=str)
     def timezonesJson(self) -> str:
@@ -361,6 +380,12 @@ class InstallerBridge(QObject):
         # A-31: зарезервированное имя — отказ писать конфиг (вторая
         # линия после живой проверки в User.qml).
         if "USERNAME" in settings and self.checkUsername(str(settings["USERNAME"])):
+            return False
+        # N14: имя компьютера — длина и charset (вторая линия после
+        # живой проверки в User.qml, симметрично USERNAME выше).
+        # Отклоняем конфиг с ошибкой, а не обрезаем молча: обрезанное
+        # имя — уже не то, что ввёл пользователь.
+        if "HOSTNAME" in settings and self.checkHostname(str(settings["HOSTNAME"])):
             return False
         lines = []
         # Обеспечиваем, что каждая непустая строка не содержит переносов.
