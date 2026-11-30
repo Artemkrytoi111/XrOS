@@ -288,19 +288,19 @@ else
     # Отдельный target-каталог target-r11-dev-iso — повреждённый target/
     # (objcopy-инцидент R-20 E) не используется. No-stage режим: сборка
     # только проверяет, что код компилируется офлайн; официальные
-    # GUI (4eab0425…, пересобран 30.11.2026) и CLI (66ea4b96…) уже восстановлены
+    # GUI (203d9b8c…, пересобран 30.11.2026) и CLI (66ea4b96…) уже восстановлены
     # из проверенных источников и НЕ перезаписываются. После сборки —
     # fail-closed SHA-гейты: staging обязан содержать официальные бинари.
     XROS_CARGO_TARGET_DIR="target-r11-dev-iso" XROS_BUILD_NO_STAGE=1 \
         "$BUILD_ENV" --build-rust --offline \
         || die "сборка Rust --offline не удалась (если кэш пуст — сначала онлайн: $BUILD_ENV --build-rust)"
     GUI_SHA="$(sha256sum "$ROOT/packages/xros-installer/xros-install-gui" | cut -d' ' -f1)"
-    [[ "$GUI_SHA" == "4eab0425e11a4fc24e2295bf7f56ec18138384cae13d068aed5e46e01ab5da8b" ]] \
-        || die "RECOVERY-01: GUI в staging изменён после Rust-сборки ($GUI_SHA) — ожидается 4eab0425…"
+    [[ "$GUI_SHA" == "203d9b8cbc6e4ad5b7c52f1c494e82d8f2edf2a2dba00f350a9eb350e2890ecf" ]] \
+        || die "RECOVERY-01: GUI в staging изменён после Rust-сборки ($GUI_SHA) — ожидается 203d9b8c…"
     CLI_SHA="$(sha256sum "$ROOT/packages/xros-cli/xros" | cut -d' ' -f1)"
     [[ "$CLI_SHA" == "66ea4b964df6245b745ac95d8e10c8a98bde2ea8d18b6f50dfc052ec5c7aa9ae" ]] \
         || die "RECOVERY-01: CLI в staging изменён после Rust-сборки ($CLI_SHA) — ожидается 66ea4b96…"
-    echo "RECOVERY-01: staging после Rust-сборки — GUI 4eab0425… ✓, CLI 66ea4b96… ✓ (официальные, не перезаписаны)"
+    echo "RECOVERY-01: staging после Rust-сборки — GUI 203d9b8c… ✓, CLI 66ea4b96… ✓ (официальные, не перезаписаны)"
 fi
 
 # --- шаг 5: стейджинг исходников в packages/ ------------------------------------
