@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Экран 1 — Приветствие «Добро пожаловать в XrOS 1.0 Diamond».
+// Экран 1 — Приветствие «Добро пожаловать в XrOS Diamond 1.2beta».
 Item {
     id: screen
     property var installer
@@ -16,25 +16,21 @@ Item {
 
         Item { Layout.fillHeight: true }
 
-        // Логотип X.
-        Rectangle {
+        // Логотип — настоящий знак из xros-branding.
+        Image {
             Layout.alignment: Qt.AlignHCenter
-            width: 120; height: 120; radius: 28
-            color: Theme.accentSoft
-            border { color: Theme.accent; width: 2 }
-            Text {
-                anchors.centerIn: parent
-                text: "X"
-                color: Theme.accent2
-                font { pixelSize: 72; bold: true }
-            }
+            width: 220; height: 150
+            source: "file:///usr/share/xros/xros-logo-small.png"
+            sourceSize: Qt.size(400, 274)
+            fillMode: Image.PreserveAspectFit
+            asynchronous: true
         }
         Item { Layout.preferredHeight: 24 }
         Text {
             Layout.alignment: Qt.AlignHCenter
             text: installer.uiLang === "en"
-                  ? "Welcome to XrOS 1.0 Diamond"
-                  : "Добро пожаловать в XrOS 1.0 Diamond"
+                  ? "Welcome to XrOS Diamond " + installer.version"
+                  : "Добро пожаловать в XrOS Diamond " + installer.version"
             color: Theme.text
             font { pixelSize: 30; bold: true }
             horizontalAlignment: Text.AlignHCenter
@@ -70,7 +66,7 @@ Item {
                         text: installer.uiLang === "en" ? "Edition" : "Выпуск"
                         color: Theme.textSecondary; font.pixelSize: 12
                     }
-                    Text { text: "XrOS 1.0 Diamond"; color: Theme.text; font { pixelSize: 15; bold: true } }
+                    Text { text: "XrOS Diamond " + installer.version; color: Theme.text; font { pixelSize: 15; bold: true } }
                 }
             }
             ColumnLayout {

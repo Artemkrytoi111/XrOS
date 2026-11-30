@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Экран 7 — Установка XrOS 1.0 Diamond.
+// Экран 7 — Установка XrOS Diamond 1.2beta.
 // НИКАКОГО ОБЩЕГО ПРОГРЕССА: только текущая операция, реальный
 // статус и журнал движка. Движок запускается при входе на экран
 // (writeConf + startInstall). Отмена — реальная остановка движка.
@@ -98,7 +98,7 @@ Item {
         spacing: 16
 
         Text {
-            text: installer.uiLang === "en" ? "Installing XrOS 1.0 Diamond" : "Установка XrOS 1.0 Diamond"
+            text: installer.uiLang === "en" ? "Installing XrOS Diamond " + installer.version" : "Установка XrOS Diamond " + installer.version"
             color: Theme.text; font { pixelSize: 26; bold: true }
         }
 
@@ -153,7 +153,7 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             radius: Theme.radius
-            color: "#000000"
+            color: Theme.bg
             border { color: Theme.border; width: 1 }
             clip: true
             ListView {
@@ -257,7 +257,7 @@ Item {
                 text: installer.uiLang === "en" ? "Yes, cancel" : "Да, отменить"
                 DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole
                 background: Rectangle { radius: Theme.radiusSmall; color: Theme.danger }
-                contentItem: Text { text: parent.text; color: "white"; font.pixelSize: 15; horizontalAlignment: Text.AlignHCenter }
+                contentItem: Text { text: parent.text; color: Theme.text; font.pixelSize: 15; horizontalAlignment: Text.AlignHCenter }
             }
             Button {
                 text: installer.uiLang === "en" ? "Keep installing" : "Продолжить установку"

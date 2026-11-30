@@ -156,6 +156,7 @@ Item {
                 TextField {
                     Layout.preferredWidth: 340; Layout.preferredHeight: 44
                     text: hostname
+                    maximumLength: 63
                     font.pixelSize: 15; color: Theme.text
                     onTextChanged: { hostname = text.replace(/[^a-zA-Z0-9.-]/g, ""); applyAll() }
                     background: Rectangle {
