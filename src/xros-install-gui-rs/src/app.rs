@@ -4,7 +4,7 @@
 use crate::install::{self, InstallEvent};
 use crate::system;
 use crate::theme;
-use egui::{Color32, RichText, TextureHandle};
+use egui::{RichText, TextureHandle};
 use std::collections::HashSet;
 use std::sync::mpsc;
 
@@ -467,7 +467,7 @@ impl App {
                 // на шаге Finish кнопка «Далее» не нужна — там своя «Завершить»
                 if self.step < 8 {
                     let next = egui::Button::new(
-                        RichText::new("Далее").strong().color(Color32::WHITE),
+                        RichText::new("Далее").strong().color(theme::TEXT),
                     )
                     .fill(theme::ACCENT)
                     .min_size(egui::vec2(110.0, 36.0));
@@ -530,17 +530,17 @@ impl eframe::App for App {
                     ui.image((tex.id(), *size));
                 } else {
                     ui.label(
-                        RichText::new("XrOS").size(28.0).strong().color(Color32::WHITE),
+                        RichText::new("XrOS").size(28.0).strong().color(theme::TEXT),
                     );
                 }
                 ui.add_space(12.0);
                 ui.vertical(|ui| {
                     ui.add_space(6.0);
                     ui.label(
-                        RichText::new("XrOS 1.0")
+                        RichText::new(format!("XrOS Diamond {}", theme::VERSION))
                             .size(16.0)
                             .strong()
-                            .color(Color32::WHITE),
+                            .color(theme::TEXT),
                     );
                 });
             });
@@ -586,7 +586,7 @@ impl eframe::App for App {
                     ui.horizontal(|ui| {
                         let erase_btn = ui.add(
                             egui::Button::new(
-                                RichText::new("Да, стереть").strong().color(Color32::WHITE),
+                                RichText::new("Да, стереть").strong().color(theme::TEXT),
                             )
                             .fill(theme::ACCENT),
                         );
@@ -624,7 +624,7 @@ impl eframe::App for App {
                     ui.horizontal(|ui| {
                         let stop_btn = ui.add(
                             egui::Button::new(
-                                RichText::new("Да, остановить").strong().color(Color32::WHITE),
+                                RichText::new("Да, остановить").strong().color(theme::TEXT),
                             )
                             .fill(theme::ACCENT),
                         );
