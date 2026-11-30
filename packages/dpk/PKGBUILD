@@ -15,7 +15,7 @@ arch=('any')
 license=('custom:XrOS')
 depends=('pacman' 'sudo')
 source=('dpk')
-sha256sums=('d40e02d7e6594f9c0b1e802b30eccc8e339819c360b7c3e545631d712066bd2c')
+sha256sums=('10bbec1e7f6c0a1e36e7128a729064d5a2a5095a0b2d32bc3d5c69737544056b')
 
 package() {
   install -Dm755 dpk "$pkgdir/usr/local/bin/dpk"
