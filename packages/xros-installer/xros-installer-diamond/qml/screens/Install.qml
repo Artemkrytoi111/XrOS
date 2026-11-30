@@ -98,7 +98,7 @@ Item {
         spacing: 16
 
         Text {
-            text: installer.uiLang === "en" ? "Installing XrOS Diamond " + installer.version" : "Установка XrOS Diamond " + installer.version"
+            text: installer.uiLang === "en" ? "Installing XrOS Diamond " + installer.version : "Установка XrOS Diamond " + installer.version
             color: Theme.text; font { pixelSize: 26; bold: true }
         }
 
