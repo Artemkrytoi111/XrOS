@@ -7,7 +7,7 @@
 
 pkgname=xros-welcome
 pkgver=1.0
-pkgrel=4
+pkgrel=5
 pkgdesc="Окно приветствия XrOS"
 arch=('any')
 license=('custom:XrOS')
@@ -16,7 +16,7 @@ options=('!debug')
 source=('xros-welcome-gui'
         'xros-welcome.desktop'
         'xros-welcome-menu.desktop')
-sha256sums=('2d7f91d2ade99df3168b75871d19fcadc0fa8153936abba693ea5ea957b63868'
+sha256sums=('3ecb3c4008249b3d19e21d7ccbd977563e6aada38c2fb90dd7ca84f94c617d50'
             'feaaef3ee23b3cfa936f682fae432425bb2b83d9504d26f4c9146ac858277761'
             'db26514757a4981b9009e8d9c70cb7300bb6a168ab93bb2f9b6279173e781509')
 

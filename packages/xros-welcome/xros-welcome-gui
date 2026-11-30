@@ -58,6 +58,30 @@ BORDER = "#30283b"
 TEXT = "#f5f3fa"
 DIM = "#a6a0b3"
 
+# Единый stylesheet окна и его диалогов (QMessageBox без него
+# показывался бы в дефолтном виде Qt, а не в фирменном).
+STYLESHEET = (
+    f"QMainWindow {{ background: {BG}; }}"
+    f"QLabel {{ color: {TEXT}; }}"
+    f"QPushButton {{ background: {ACCENT}; color: {TEXT}; border: none;"
+    f" border-radius: 6px; padding: 10px 18px; font-size: 14px; }}"
+    f"QPushButton:hover {{ background: {ACCENT_LIGHT}; }}"
+    f"QPushButton:pressed {{ background: {BG}; }}"
+    f"QPushButton:focus {{ border: 1px solid {ACCENT_LIGHT}; outline: none; }}"
+    f"QPushButton:flat {{ background: {PANEL}; color: {TEXT};"
+    f" border: 1px solid {BORDER}; }}"
+    f"QPushButton:flat:hover {{ background: {BORDER}; }}"
+    f"QPushButton:flat:pressed {{ background: {PANEL}; }}"
+    f"QPushButton:flat:focus {{ border: 1px solid {ACCENT_LIGHT}; }}"
+    f"QCheckBox {{ color: {DIM}; font-size: 13px; }}"
+    f"QCheckBox::indicator {{ width: 16px; height: 16px;"
+    f" border: 1px solid {BORDER}; border-radius: 3px; background: {PANEL}; }}"
+    f"QCheckBox::indicator:checked {{ background: {ACCENT};"
+    f" border: 1px solid {ACCENT}; }}"
+    f"QMessageBox {{ background: {BG}; }}"
+    f"QMessageBox QLabel {{ color: {TEXT}; }}"
+)
+
 TEXTS = {
     "ru": {
         "title": "Добро пожаловать в XrOS!",
@@ -96,23 +120,7 @@ class WelcomeWindow(QMainWindow):
         self.t = TEXTS.get(lang, TEXTS["ru"])
         self.setWindowTitle("XrOS — " + self.t["title"])
         self.setFixedSize(640, 480)
-        self.setStyleSheet(
-            f"QMainWindow {{ background: {BG}; }}"
-            f"QLabel {{ color: {TEXT}; }}"
-            f"QPushButton {{ background: {ACCENT}; color: white; border: none;"
-            f" border-radius: 6px; padding: 10px 18px; font-size: 14px; }}"
-            f"QPushButton:hover {{ background: {ACCENT_LIGHT}; }}"
-            f"QPushButton:focus {{ border: 1px solid {ACCENT_LIGHT}; outline: none; }}"
-            f"QPushButton:flat {{ background: {PANEL}; color: {TEXT};"
-            f" border: 1px solid {BORDER}; }}"
-            f"QPushButton:flat:hover {{ background: {BORDER}; }}"
-            f"QPushButton:flat:focus {{ border: 1px solid {ACCENT_LIGHT}; }}"
-            f"QCheckBox {{ color: {DIM}; font-size: 13px; }}"
-            f"QCheckBox::indicator {{ width: 16px; height: 16px;"
-            f" border: 1px solid {BORDER}; border-radius: 3px; background: {PANEL}; }}"
-            f"QCheckBox::indicator:checked {{ background: {ACCENT};"
-            f" border: 1px solid {ACCENT}; }}"
-        )
+        self.setStyleSheet(STYLESHEET)
 
         central = QWidget()
         self.setCentralWidget(central)
@@ -196,6 +204,18 @@ class WelcomeWindow(QMainWindow):
         bottom.addWidget(btn_close)
         layout.addLayout(bottom)
 
+    def _message_box(self, icon, title, text):
+        # Диалоги — в фирменном стиле (тот же STYLESHEET), а не
+        # в дефолтном виде Qt.
+        from PyQt6.QtWidgets import QMessageBox
+        box = QMessageBox(self)
+        box.setIcon(icon)
+        box.setWindowTitle(title)
+        box.setText(text)
+        box.setStyleSheet(STYLESHEET)
+        box.setStandardButtons(QMessageBox.StandardButton.Ok)
+        box.exec()
+
     def launch_installer(self):
         try:
             subprocess.Popen(["/usr/bin/sudo", LAUNCHER, INSTALLER])
@@ -204,8 +224,8 @@ class WelcomeWindow(QMainWindow):
             # без графики): показать предупреждение, а не падать
             # с FileNotFoundError и SIGABRT из слота Qt.
             from PyQt6.QtWidgets import QMessageBox
-            QMessageBox.warning(
-                self,
+            self._message_box(
+                QMessageBox.Icon.Warning,
                 self.t["install"],
                 "Не удалось запустить установщик:\n" + LAUNCHER + " " + INSTALLER,
             )
@@ -217,8 +237,8 @@ class WelcomeWindow(QMainWindow):
 
     def show_about(self):
         from PyQt6.QtWidgets import QMessageBox
-        QMessageBox.information(
-            self,
+        self._message_box(
+            QMessageBox.Icon.Information,
             self.t["about"],
             f"XrOS {VERSION}\n\n"
             "Arch Linux, KDE Plasma, GRUB.\n"
