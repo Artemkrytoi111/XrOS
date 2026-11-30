@@ -101,11 +101,28 @@ main() {
 
   # Проверяем, что репозиторий [xros] требует подписи — иначе автообновление
   # может поставить неподписанный/поддельный пакет. Fail-closed.
+  # Логика — как в scripts/check-siglevel-required.sh: ровно одна активная
+  # директива SigLevel в [xros] со значением ровно Required. Комментарии
+  # режутся, дубли и Required DatabaseOptional отклоняются: при
+  # DatabaseOptional подпись БД необязательна, и атакующий мог бы
+  # подсунуть устаревшую БД (downgrade-атака).
   if ! awk '
-    /^\[xros\]$/ { in_xros=1; next }
-    /^\[/ { in_xros=0 }
-    in_xros && /^[[:space:]]*SigLevel[[:space:]]*=[[:space:]]*Required([[:space:]]|$)/ { found=1 }
-    END { exit(found ? 0 : 1) }
+    {
+      line = $0
+      sub(/#.*/, "", line)
+      if (line ~ /^\[.*\][[:space:]]*$/) {
+        in_xros = (line ~ /^\[xros\][[:space:]]*$/)
+        next
+      }
+      if (in_xros && line ~ /^[[:space:]]*SigLevel[[:space:]]*=/) {
+        n++
+        val = line
+        sub(/^[[:space:]]*SigLevel[[:space:]]*=[[:space:]]*/, "", val)
+        sub(/[[:space:]]+$/, "", val)
+        if (val == "Required") found = 1
+      }
+    }
+    END { exit(n == 1 && found ? 0 : 1) }
   ' /etc/pacman.conf; then
     log "ОШИБКА: в pacman.conf SigLevel для [xros] не Required — автообновление отключено для безопасности"
     return 1

@@ -49,9 +49,6 @@ gauge_echo() {
   echo "$@" 2>/dev/null || { say "ОШИБКА: потребитель вывода недоступен (GUI/dialog закрыт) — остановка установки"; exit 1; }
 }
 
-# shellcheck disable=SC2069
-dlg() { dialog --backtitle "$BACKTITLE" --title "$TITLE" --colors "$@" 2>&1 >/dev/tty; }
-
 NONINTERACTIVE="${XROS_NONINTERACTIVE:-}"
 
 if [[ $EUID -ne 0 ]]; then
@@ -1114,6 +1111,9 @@ if [[ -n "$NONINTERACTIVE" ]]; then
      || [[ "$HOSTNAME" == *..* || "$HOSTNAME" == *.-* || "$HOSTNAME" == *-. ]]; then
     HOSTNAME="xros-os"
   fi
+  # sethostname/systemd не принимают имя длиннее 64 байт — отклоняем
+  # до разметки, как и имя пользователя (63 — лимит метки RFC 1035).
+  [[ ${#HOSTNAME} -le 63 ]] || { say "ОШИБКА: имя компьютера длиннее 63 символов — выберите короче"; exit 1; }
   FULLNAME=$(printf '%s' "${FULLNAME:-}" | tr -d '\r\n')
   case "${FS:-ext4}" in ext4|btrfs|xfs) ;; *) FS="ext4" ;; esac
   # Часовой пояс и раскладка из конфига — не из фиксированного списка
