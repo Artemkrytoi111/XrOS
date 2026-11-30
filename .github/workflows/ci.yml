@@ -11,12 +11,14 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - name: Install shellcheck
         run: pacman -Sy --noconfirm shellcheck
       - name: shellcheck
         run: |
-          shellcheck -S warning scripts/*.sh src/xros-install
+          shellcheck -S warning scripts/*.sh src/xros-install src/dpk profile/airootfs/usr/local/bin/dpk packages/dpk/PKGBUILD
           if grep -RIniE 'password.*xros' src/ profile/ scripts/ --exclude-dir=__pycache__; then
             echo "default password found" >&2
             exit 1
@@ -26,7 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - name: Install Rust toolchain
         run: pacman -Sy --noconfirm base-devel rust
       - name: cargo check (xros-cli)
@@ -38,7 +42,9 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - name: Install Python + pytest
         run: pacman -Sy --noconfirm python python-pytest
       - name: bridge security tests
@@ -49,7 +55,9 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - name: Normalize profile permissions (checkout umask 0002)
         run: |
           chmod -R g-w profile/airootfs
