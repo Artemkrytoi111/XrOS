@@ -826,14 +826,24 @@ for p in xros-cli xros-installer xros-welcome xros-branding xros-keyring; do
     echo "  $p: в БД есть, а в package() нет: $(comm -23 <(echo "$db_list") <(echo "$pkg_list") | tr '\n' ' ')"
     echo "  $p: в package() есть, а в БД нет: $(comm -13 <(echo "$db_list") <(echo "$pkg_list") | tr '\n' ' ')"
     # Код возврата git diff различаем явно: 0 — PKGBUILD в git, пакет
-    # устарел; 1 — PKGBUILD изменён локально; прочее (128 — dubious
-    # ownership в контейнере) — НЕ SKIP, а FAIL: свежесть неизвестна.
+    # устарел; 1 — PKGBUILD изменён локально; прочее — смотрим, есть ли
+    # вообще репозиторий. Нет .git (например, CI checkout скачан
+    # тарболом, а не git clone — в контейнере git ставится уже после
+    # checkout) — свежесть определить нельзя, и это не ошибка пакета:
+    # SKIP. Репозиторий есть, но git сломался (128 — dubious ownership
+    # в контейнере и т.п.) — FAIL: свежесть неизвестна.
     diff_rc=0
     git diff --quiet -- "packages/$p/PKGBUILD" 2>/dev/null || diff_rc=$?
     case "$diff_rc" in
       0) bad "repo: пакет $p устарел относительно PKGBUILD — нужна пересборка" ;;
       1) skip "repo: пакет $p не отражает текущий PKGBUILD" "PKGBUILD изменён локально; нужна штатная makepkg + repo-add + production-подпись" ;;
-      *) bad "repo: пакет $p — git diff недоступен (код $diff_rc), свежесть определить нельзя" ;;
+      *)
+        if [[ ! -e .git ]]; then
+          skip "repo: пакет $p — нет git-репозитория, свежесть не проверяется" "checkout без .git (CI tarball); пересборка пакета — штатно через build-binaries + rebuild-repo-db"
+        else
+          bad "repo: пакет $p — git diff недоступен (код $diff_rc), свежесть определить нельзя"
+        fi
+        ;;
     esac
   fi
 done
