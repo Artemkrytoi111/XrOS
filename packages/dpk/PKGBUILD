@@ -1,0 +1,22 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2034,SC2154
+# XrOS — пакет dpk: команда `dpk`, простая обёртка над pacman.
+# Внутри — обычный pacman, ничего не заменяется: install/remove/
+# update/search/info/list просто вызывают pacman с теми же
+# аргументами. Пакет — чистый скрипт (arch any), исходник лежит
+# рядом с PKGBUILD (его кладёт этап сборки из src/dpk).
+# Файл-источник лежит РЯДОМ с PKGBUILD.
+
+pkgname=dpk
+pkgver=1.0
+pkgrel=1
+pkgdesc="dpk: простая обёртка над pacman (install/remove/update/search)"
+arch=('any')
+license=('custom:XrOS')
+depends=('pacman' 'sudo')
+source=('dpk')
+sha256sums=('d40e02d7e6594f9c0b1e802b30eccc8e339819c360b7c3e545631d712066bd2c')
+
+package() {
+  install -Dm755 dpk "$pkgdir/usr/local/bin/dpk"
+}
