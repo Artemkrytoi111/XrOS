@@ -44,14 +44,12 @@ jobs:
           # по версии (sort -V), а не по mtime: ls -t ловил несвежий пакет
           # (см. A-05, коммит 740470b).
           for pkg in xros-cli xros-installer xros-welcome xros-branding xros-keyring; do
-            rm -f "repo/xros/os/x86_64/$pkg"-*.pkg.tar.zst
+            rm -f "repo/xros/os/x86_64/$pkg"-*.pkg.tar.zst "repo/xros/os/x86_64/$pkg"-*.pkg.tar.zst.sig
             newest=$(ls "packages/$pkg"/*.pkg.tar.zst | sort -V | tail -1)
             echo "$pkg -> $newest"
             cp "$newest" repo/xros/os/x86_64/
             chmod 644 "repo/xros/os/x86_64/$(basename "$newest")"
           done
-          # Сирота: подпись удалённого пакета xros-cli 1.0-1.
-          rm -f repo/xros/os/x86_64/xros-cli-1.0-1-x86_64.pkg.tar.zst.sig
           ls -la repo/xros/os/x86_64/*.pkg.tar.zst
 
       - name: Rebuild repo DB with repo-add
@@ -87,6 +85,17 @@ jobs:
         run: |
           ./scripts/xros-diagnose.sh > /tmp/diag.log 2>&1 || true
           grep -E "repo:|Итого|FAIL" /tmp/diag.log | head -40
+          # Гейт (Н1, тот же класс, что P1-8 в build-binaries.yml):
+          # diagnose обязан завершиться, а FAIL допустим только
+          # из-за устаревших зафиксированных хэшей пакетов — их
+          # обновляет отдельный коммит после пересборки. Любой
+          # другой FAIL останавливает публикацию обновлённой БД.
+          grep -q '^Итого:' /tmp/diag.log || { echo "rebuild-repo-db: diagnose не завершился (нет строки Итого)" >&2; exit 1; }
+          if grep '^FAIL' /tmp/diag.log | grep -vq 'sha256 не совпадает с зафиксированным'; then
+            echo "rebuild-repo-db: diagnose нашёл FAIL помимо устаревших хэшей пакетов" >&2
+            grep '^FAIL' /tmp/diag.log >&2
+            exit 1
+          fi
 
       - name: Commit and push if changed
         run: |

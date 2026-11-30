@@ -33,6 +33,11 @@ _xros_keyring_add_key() {
   # с "Fatal: can't create directory").
   local file_fpr _tmp_gnupg
   _tmp_gnupg="$(mktemp -d)"
+  # Двойные кавычки — намеренно: путь подставляется сейчас, потому что
+  # к моменту EXIT локальная переменная уже вне области видимости
+  # (с одинарными кавычками trap не чистил бы каталог — проверено).
+  # shellcheck disable=SC2064
+  trap "rm -rf '$_tmp_gnupg'" EXIT
   chmod 700 "$_tmp_gnupg"
   file_fpr="$(GNUPGHOME="$_tmp_gnupg" gpg --batch --show-keys --with-colons "$KEY_FILE" 2>/dev/null | awk -F: '$1 == "fpr" {print $10; exit}')"
   rm -rf "$_tmp_gnupg"
