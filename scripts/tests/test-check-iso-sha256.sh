@@ -129,7 +129,7 @@ else
   bad "build.sh: check-iso вызывается с --require-sha256"
 fi
 _sums_line="$(grep -n 'sha256sum.*> SHA256SUMS' "$BUILD" | head -1 | cut -d: -f1)"
-_check_line="$(grep -nF '"$CHECK_ISO" --archiso --require-sha256' "$BUILD" | head -1 | cut -d: -f1)"
+_check_line="$(grep -nE '"\$CHECK_ISO" --archiso --require-sha256|/xros/scripts/check-iso\.sh --archiso --require-sha256' "$BUILD" | head -1 | cut -d: -f1)"
 if [[ -n "$_sums_line" && -n "$_check_line" && "$_sums_line" -lt "$_check_line" ]]; then
   ok "build.sh: SHA256SUMS создаётся ДО проверки check-iso"
 else
