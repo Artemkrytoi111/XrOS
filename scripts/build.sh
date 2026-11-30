@@ -27,7 +27,7 @@
 #      установщик, приветствие, брендинг). Свежесть staged-копий
 #      дополнительно проверяет prepare() каждого PKGBUILD — несвежая
 #      копия роняет makepkg, а не попадает в ISO молча.
-#   6. Сборка 4 пакетов (makepkg от builder внутри rootfs).
+#   6. Сборка 5 пакетов (makepkg от builder внутри rootfs).
 #   7. Обновление локального репозитория (repo-add внутри rootfs).
 #   8. Снимок репозитория в живую систему
 #      (profile/airootfs/usr/share/xros/repo/) — без него file://-
@@ -170,7 +170,7 @@ DRY_STEPS=(
     "Синхронизация копии профиля в build-env с актуальным profile/"
     "Сборка Rust --offline в build-env (xros, xros-install-gui)"
     "Стейджинг исходников в packages/ (xros-install, xros-welcome-gui, брендинг)"
-    "Сборка 4 пакетов makepkg в build-env"
+    "Сборка 5 пакетов makepkg в build-env"
     "Обновление локального репозитория repo-add в build-env"
     "Снимок репозитория в profile/airootfs/usr/share/xros/repo/"
     "Бинари в profile/airootfs/usr/local/bin/ (5 файлов) + сверка хешей пакет→airootfs (A-37)"
@@ -324,10 +324,12 @@ cp "$ROOT/branding/xros-logo.png" "$ROOT/branding/xros-logo-small.png" \
 # Свежесть Rust-бинарей в стейджинге проверяет prepare() PKGBUILD на шаге 6.
 cmp -s "$ROOT/src/xros-install" "$ROOT/packages/xros-installer/xros-install" \
     || die "стейджинг xros-install не совпал с src/"
+cmp -s "$ROOT/src/dpk" "$ROOT/packages/dpk/dpk" \
+    || die "стейджинг dpk не совпал с src/"
 echo "Стейджинг готов"
 
 # --- шаг 6: пакеты ----------------------------------------------------------------
-step "Сборка 4 пакетов (makepkg в build-env)"
+step "Сборка 5 пакетов (makepkg в build-env)"
 if [[ "$RELEASE" -eq 1 ]]; then
     # Релиз: пакеты НЕ пересобираются — пересборка аннулировала бы
     # офлайн-подписи. Вместо прежней mtime-проверки (R-10: свежий
@@ -344,20 +346,20 @@ if [[ "$RELEASE" -eq 1 ]]; then
         || die "релиз: исходники не соответствуют подписанному manifest — пересоберите с --confirm и подпишите офлайн заново (см. docs/REPO-PUBLISHING.md)"
     echo "Релиз: пакеты не пересобираются (подписи сохранены), исходники соответствуют подписанному manifest"
 else
-for pkg in xros-cli xros-installer xros-welcome xros-branding; do
+for pkg in xros-cli xros-installer xros-welcome xros-branding dpk; do
     "$BUILD_ENV" --makepkg "packages/$pkg" \
         || die "makepkg packages/$pkg не удался"
 done
-for pkg in xros-cli xros-installer xros-welcome xros-branding; do
+for pkg in xros-cli xros-installer xros-welcome xros-branding dpk; do
     ls "$ROOT/packages/$pkg"/*.pkg.tar.zst >/dev/null 2>&1 \
         || die "нет готового пакета в packages/$pkg"
 done
-echo "Все 4 пакета собраны"
+echo "Все 5 пакетов собраны"
 # fixed10: свежие пакеты — в локальный репозиторий (шаг 7 repo-add берёт
 # *.pkg.tar.zst именно оттуда; раньше новый пакет приходилось копировать
 # вручную, и репозиторий отставал от ISO на версию). Старые версии того
 # же пакета удаляются; режим 644 — makepkg под umask 0007 даёт 640.
-for pkg in xros-cli xros-installer xros-welcome xros-branding; do
+for pkg in xros-cli xros-installer xros-welcome xros-branding dpk; do
     rm -f "$ROOT/repo/xros/os/x86_64/$pkg"-*.pkg.tar.zst
     # makepkg оставляет в packages/ ВСЕ ранее собранные версии; копировать
     # надо только свежую (иначе старые 1.0-2/3/4 возвращаются в репозиторий
@@ -467,9 +469,9 @@ find "$DIAMOND_LIB" -type d -exec chmod 755 {} +
 find "$DIAMOND_LIB" -type f -exec chmod 644 {} +
 chmod 755 "$PROFILE/airootfs/usr/local/lib"
 chmod 755 "$BIN_DIR/xros" "$BIN_DIR/xros-install-gui" "$BIN_DIR/xros-installer-launcher" "$BIN_DIR/xros-install" \
-          "$BIN_DIR/xros-welcome" "$BIN_DIR/xros-welcome-gui" \
+          "$BIN_DIR/xros-welcome" "$BIN_DIR/xros-welcome-gui" "$BIN_DIR/dpk" \
           "$BIN_DIR/xros-installer-diamond"
-for b in xros xros-install-gui xros-installer-launcher xros-install xros-welcome xros-welcome-gui xros-installer-diamond; do
+for b in xros xros-install-gui xros-installer-launcher xros-install xros-welcome xros-welcome-gui dpk xros-installer-diamond; do
     [[ -x "$BIN_DIR/$b" ]] || die "нет исполняемого $BIN_DIR/$b"
 done
 [[ -f "$DIAMOND_LIB/main.py" && -f "$DIAMOND_LIB/bridge.py" && -d "$DIAMOND_LIB/qml" ]] \
@@ -500,6 +502,8 @@ cmp -s "$ROOT/src/xros-welcome" "$BIN_DIR/xros-welcome" \
     || die "A-37: $BIN_DIR/xros-welcome не совпадает с src/xros-welcome"
 cmp -s "$ROOT/src/xros-welcome-gui" "$BIN_DIR/xros-welcome-gui" \
     || die "A-37: $BIN_DIR/xros-welcome-gui не совпадает с src/xros-welcome-gui"
+cmp -s "$ROOT/src/dpk" "$BIN_DIR/dpk" \
+    || die "A-37: $BIN_DIR/dpk не совпадает с src/dpk"
 cmp -s "$DIAMOND_SRC/main.py" "$DIAMOND_LIB/main.py" \
     || die "A-37: Diamond main.py в живой системе не совпадает с src/"
 cmp -s "$DIAMOND_SRC/bridge.py" "$DIAMOND_LIB/bridge.py" \
@@ -507,7 +511,7 @@ cmp -s "$DIAMOND_SRC/bridge.py" "$DIAMOND_LIB/bridge.py" \
 diff -rq "$DIAMOND_SRC/qml" "$DIAMOND_LIB/qml" >/dev/null \
     || die "A-37: Diamond qml/ в живой системе не совпадает с src/"
 echo "A-37: бинари в живой системе совпадают с пакетами и src/"
-echo "Бинари в живой системе: 6 файлов + Diamond"
+echo "Бинари в живой системе: 7 файлов + Diamond"
 
 # --- шаг 9а: нормализация прав профиля (A-02) ----------------------------------
 # Первопричина дефекта 10.11.2026 (чёрный экран): профиль в git хранит
