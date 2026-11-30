@@ -28,25 +28,26 @@
 - wallpaper.png / wallpaper.jpg — обои 1920x1080 (ресайз очищенного
   от надписи изображения, X цел — соотношение исходника почти
   равно 16:9).
-- grub-bg.png / grub-bg.jpg — обои 1024x768 (кроп 4:3 по центру).
-  X попадает под зону меню GRUB (верх 30%, высота 45%), поэтому
-  центр затемнён с растушёвкой — текст меню читается. Надписи
-  «XrOS» на фоне GRUB больше нет (убрана вместе с обоями).
-- banner.txt — текстовый баннер «XrOS 1.0 — на базе Arch Linux.»
+- banner.txt — текстовый баннер «XrOS 1.2beta — на базе Arch Linux.»
   (одна строка, не ASCII-арт). Канонический исходник —
   branding/banner.txt; скрипт раскладывает копии в airootfs
   и в staged-каталог пакета xros-branding.
-- select_*.png / terminal_box_*.png — 9-слайс картинки для темы
-  GRUB (theme.txt ссылается на них, без файлов тема не грузится
-  целиком). select — заливка акцентом, terminal_box — тёмный
-  бокс с границей.
-- Иконки темы GRUB — кружки с буквами в фиолетовой палитре.
+- GRUB — Sapphire, НЕ Diamond, и этот скрипт его НЕ ТРОГАЕТ.
+  Тема profile/grub/theme/ намеренно синяя (обои владелицы
+  1280x720 «XrOS Sapphire», градиент выделения #2563EB→#7C3AED,
+  terminal_box #0A1020/#1E3A5F). Её ассеты — ручная работа, а не
+  производные Diamond-источников: grub_bg(), nine_slice() и
+  grub_icons() отказываются писать в Sapphire-каталоги (см.
+  _refuse_sapphire_target), а main() их для GRUB не вызывает.
+  Запускать скрипт безопасно: GRUB он не перезапишет.
 
 Фирменная система XrOS (единая, 10.11.2026):
 фон #08080D, доп. фон #111018, акцент #8B00FF, второй акцент #B66AFF,
 текст #F5F3FA, вторичный текст #A6A0B3, границы #30283B.
 Тот же набор — в branding/design-tokens.css, src/xros-install-gui-rs
-(src/theme.rs), profile/grub/theme/theme.txt, src/xros-welcome-gui.
+(src/theme.rs), src/xros-installer-diamond/qml/Theme.qml,
+src/xros-welcome-gui. GRUB в этот набор НЕ входит (он Sapphire,
+см. выше).
 
 Запуск: python3 scripts/make-branding.py
 """
@@ -77,6 +78,27 @@ WINDOWS_BLUE = (0, 120, 215)  # фирменный цвет иконки Windows
 RED = (200, 60, 60)           # иконка выключения
 
 FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+
+def _refuse_sapphire_target(path):
+    """GRUB — Sapphire: запретить запись в Sapphire-ассеты.
+
+    Тема GRUB намеренно синяя (profile/grub/theme/), её ассеты —
+    ручная работа владелицы, а не производные Diamond-источников.
+    Любая попытка перезаписать их из этого скрипта — громкий отказ,
+    а не молчаливая перезапись."""
+    p = os.path.abspath(path)
+    sapphire_roots = [os.path.abspath(GRUB_THEME),
+                      os.path.abspath(AIROOTFS_GRUB_THEME),
+                      os.path.abspath(os.path.join(ROOT, "profile/grub"))]
+    sapphire_files = [os.path.abspath(os.path.join(BRANDING, "grub-bg.png")),
+                      os.path.abspath(os.path.join(BRANDING, "grub-bg.jpg"))]
+    if p in sapphire_files or any(
+            p == r or p.startswith(r + os.sep) for r in sapphire_roots):
+        raise SystemExit(
+            "ОТКАЗ: GRUB — Sapphire, не Diamond. Путь %s ведёт в "
+            "Sapphire-ассеты, их нельзя перегенерировать из "
+            "Diamond-источников. См. profile/grub/theme/theme.txt." % p)
 
 
 def sha256(path):
@@ -199,7 +221,13 @@ def grub_bg(wp_image, out_png, out_jpg):
     затемняется под меню (меню: верх 30%, высота 45%, ширина 50%).
     Кроп нельзя сдвинуть так, чтобы X ушёл из-под меню: по вертикали
     окно кропа — вся высота исходника, а по горизонтали хода всего
-    ~200px, X всё равно остаётся по центру. Поэтому затемнение."""
+    ~200px, X всё равно остаётся по центру. Поэтому затемнение.
+
+    НЕ ВЫЗЫВАЕТСЯ из main(): GRUB — Sapphire, и его фон — ручной
+    ассет 1280x720, а не производная обоев. Функция оставлена для
+    справки; попытка записать в Sapphire-пути — громкий отказ."""
+    _refuse_sapphire_target(out_png)
+    _refuse_sapphire_target(out_jpg)
     wp = wp_image.convert("RGB")
     # окно кропа 4:3 по центру: ширина = 941 * 4 / 3
     cw = int(wp.height * 4 / 3)
@@ -228,7 +256,13 @@ def nine_slice(prefix, theme_dir, airootfs_theme_dir, size=16,
 
     GRUB режет бокс на 9 частей: углы не тянутся, края тянутся в одну
     сторону, центр — в обе. fill — заливка центра и краёв, border —
-    цвет 1px рамки по внешнему краю (None — без рамки)."""
+    цвет 1px рамки по внешнему краю (None — без рамки).
+
+    НЕ ВЫЗЫВАЕТСЯ из main(): GRUB — Sapphire, и его 9-слайс —
+    синий градиент, а не Diamond-заливка. Попытка записать в
+    Sapphire-каталоги — громкий отказ."""
+    _refuse_sapphire_target(theme_dir)
+    _refuse_sapphire_target(airootfs_theme_dir)
     fill = fill if fill is not None else ACCENT
     parts = {}
     # центр и края — сплошная заливка
@@ -307,7 +341,13 @@ def nine_slice(prefix, theme_dir, airootfs_theme_dir, size=16,
 
 def grub_icons(theme_dir, airootfs_theme_dir):
     """Иконки темы GRUB 48x48: кружок + буква, фиолетовая палитра.
-    Временные, пока нет рисованного набора."""
+    Временные, пока нет рисованного набора.
+
+    НЕ ВЫЗЫВАЕТСЯ из main(): GRUB — Sapphire, и его иконки —
+    синие, а не Diamond. Попытка записать в Sapphire-каталоги —
+    громкий отказ."""
+    _refuse_sapphire_target(theme_dir)
+    _refuse_sapphire_target(airootfs_theme_dir)
     icons = {
         "xros": ("Xr", ACCENT), "linux": ("Xr", ACCENT),
         "windows": ("W", WINDOWS_BLUE), "efi": ("E", ACCENT_LIGHT),
@@ -326,13 +366,6 @@ def grub_icons(theme_dir, airootfs_theme_dir):
         im.save(os.path.join(theme_dir, f"{name}.png"))
         copy(os.path.join(theme_dir, f"{name}.png"),
              os.path.join(airootfs_theme_dir, f"{name}.png"))
-
-
-def mean_lum(img, box):
-    """Средняя яркость области — для проверки, что под меню не ярко."""
-    region = img.crop(box).convert("L")
-    px = list(region.getdata())
-    return round(sum(px) / len(px), 1)
 
 
 def main():
@@ -360,10 +393,12 @@ def main():
         os.path.join(BRANDING, "xros-logo-small.png"))
     print("xros-logo-small.png:", small_size, "RGBA, кроп X:", crop_box)
 
-    # фон GRUB — из очищенных от надписи обоев
-    grub_bg(wp_clean,
-            os.path.join(BRANDING, "grub-bg.png"),
-            os.path.join(BRANDING, "grub-bg.jpg"))
+    # GRUB — Sapphire, НЕ перегенерируется: тема profile/grub/theme/
+    # намеренно синяя, её ассеты — ручная работа владелицы.
+    # grub_bg(), nine_slice() и grub_icons() здесь НЕ вызываются
+    # (они откажутся писать в Sapphire-каталоги, см.
+    # _refuse_sapphire_target). Скрипт GRUB не трогает.
+    print("GRUB: Sapphire — пропущено намеренно (profile/grub/theme/theme.txt)")
 
     # баннер: канонический исходник — branding/banner.txt
     copy(os.path.join(BRANDING, "banner.txt"),
@@ -373,49 +408,15 @@ def main():
 
     # копии в профиль и пакет (тот же набор стейджит и этап 2
     # scripts/build.sh; prepare() в PKGBUILD сверяет staged-копии
-    # с branding/)
+    # с branding/). grub-bg здесь НЕТ: это Sapphire-ассет, скрипт
+    # его не генерирует и не копирует.
     for name in ("xros-logo.png", "xros-logo-small.png",
-                 "wallpaper.png", "wallpaper.jpg",
-                 "grub-bg.png", "grub-bg.jpg"):
+                 "wallpaper.png", "wallpaper.jpg"):
         copy(os.path.join(BRANDING, name),
              os.path.join(AIROOTFS_XROS, name))
         copy(os.path.join(BRANDING, name),
              os.path.join(PKG_BRANDING, name))
-    # фон GRUB — в тему и в сплэши загрузки
-    for name in ("grub-bg.png", "grub-bg.jpg"):
-        copy(os.path.join(BRANDING, name),
-             os.path.join(GRUB_THEME, name))
-        copy(os.path.join(BRANDING, name),
-             os.path.join(AIROOTFS_GRUB_THEME, name))
-    copy(os.path.join(BRANDING, "grub-bg.png"),
-         os.path.join(ROOT, "profile/grub/splash.png"))
-    copy(os.path.join(BRANDING, "grub-bg.jpg"),
-         os.path.join(ROOT, "profile/grub/splash.jpg"))
-    # фон GRUB рядом с grub.cfg: background_image в grub.cfg
-    # ссылается на /boot/grub/grub-bg.jpg (путь от корня ISO, не
-    # ${prefix}: префикс в live-GRUB — memdisk образа, а не ISO)
-    copy(os.path.join(BRANDING, "grub-bg.jpg"),
-         os.path.join(ROOT, "profile/grub/grub-bg.jpg"))
 
-    # 9-слайс картинки для theme.txt: выбранный пункт — акцент,
-    # терминал — тёмный бокс с границей
-    nine_slice("select", GRUB_THEME, AIROOTFS_GRUB_THEME,
-               fill=ACCENT, border=None)
-    nine_slice("terminal_box", GRUB_THEME, AIROOTFS_GRUB_THEME,
-               fill=PANEL, border=BORDER)
-    print("select_*.png, terminal_box_*.png: 9 файлов каждый")
-
-    grub_icons(GRUB_THEME, AIROOTFS_GRUB_THEME)
-
-    # проверка: размеры и яркость под меню GRUB (зона меню: x 25-75%,
-    # y 30-75% от 1024x768), а также шапка и полоса таймера
-    gb = Image.open(os.path.join(BRANDING, "grub-bg.png")).convert("RGB")
-    print("xros-logo-small.png:", small_size, "кроп X:", crop_box)
-    print("wallpaper.jpg: 1920x1080, grub-bg: 1024x768")
-    print("grub-bg яркость: меню",
-          mean_lum(gb, (256, 230, 768, 576)),
-          "| шапка", mean_lum(gb, (256, 0, 768, 115)),
-          "| таймер", mean_lum(gb, (256, 614, 768, 691)))
     print("sha256 xros-logo.png:", sha256(os.path.join(BRANDING, "xros-logo.png"))[:16])
     print("sha256 wallpaper.png:", sha256(os.path.join(BRANDING, "wallpaper.png"))[:16])
     print("branding:", sorted(os.listdir(BRANDING)))
