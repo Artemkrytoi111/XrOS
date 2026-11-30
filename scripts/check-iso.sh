@@ -208,11 +208,20 @@ is32 = root_entries == 0
 fat_off = res * bps
 data_off = fat_off + nfats * fat_size * bps + (0 if is32 else root_entries * 32)
 def fat_entry(c):
-    return (u32b(data, fat_off + c * 4) & 0x0FFFFFFF) if is32 else u16b(data, fat_off + c * 2)
+    # Выход индекса за файл — не трейсбек, а конец цепочки: парсер
+    # честно не находит файл, проверка даёт FAIL, а не падение.
+    try:
+        return (u32b(data, fat_off + c * 4) & 0x0FFFFFFF) if is32 else u16b(data, fat_off + c * 2)
+    except struct.error:
+        return 0x0FFFFFFF
 def coff(c): return data_off + (c - 2) * spc * bps
+# Порог конца цепочки зависит от ФС: FAT32 — 0x0FFFFFF8, FAT16 — 0xFFF8.
+# Прежде порог FAT32 применялся и к FAT16, и парсер после реального
+# конца цепочки читал мусорные кластеры.
+eoc = 0x0FFFFFF8 if is32 else 0xFFF8
 def read_chain(start):
     out = b''; c = start; seen = set()
-    while 2 <= c < 0x0FFFFFF8 and c not in seen:
+    while 2 <= c < eoc and c not in seen:
         seen.add(c); out += data[coff(c):coff(c) + spc * bps]; c = fat_entry(c)
     return out
 def list_dir(blob):
