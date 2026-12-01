@@ -1,11 +1,14 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2034,SC2154
-# XrOS — пакет xros-branding: логотипы, обои, фон GRUB, баннер.
+# XrOS — пакет xros-branding: логотипы, обои, фон GRUB, баннер, тема GRUB.
 # Канонические исходники — в branding/ (xros-logo.png,
 # xros-logo-small.png, wallpaper.png, wallpaper.jpg, grub-bg.jpg,
 # grub-bg.png, banner.txt — производные от xros-logo-real.png и
 # wallpaper-real.png, делает scripts/make-branding.py; banner.txt —
 # текстовый баннер, его исходник тоже лежит в branding/).
+# theme.txt — исключение: её канонический исходник —
+# profile/grub/theme/theme.txt (тема Sapphire, правится вручную,
+# make-branding.py её намеренно не перегенерирует).
 # Файлы-источники лежат РЯДОМ с PKGBUILD:
 # их кладёт туда scripts/make-branding.py и этап сборки
 # (scripts/build.sh, этап 2); prepare() ниже проверяет, что копии
@@ -13,7 +16,7 @@
 
 pkgname=xros-branding
 pkgver=1.0
-pkgrel=3
+pkgrel=4
 pkgdesc="Брендинг XrOS: логотипы, обои, тема GRUB"
 arch=('any')
 license=('custom:XrOS')
@@ -24,14 +27,16 @@ source=('xros-logo.png'
         'wallpaper.jpg'
         'grub-bg.jpg'
         'grub-bg.png'
-        'banner.txt')
+        'banner.txt'
+        'theme.txt')
 sha256sums=('2a4730d06dfb2166c2dd69dadd88e7a3940c3d737ca7a3a78966d4619cfe07f7'
             '9333c51a685d1187ad17c85e78a3e37fa527556d660e905fefbf8ba14c0a7497'
             '949df7a8b5cd0d321d8b5f7c2c14da49de41bc4392478f8b559281293e002733'
             '43fbef3490f3fb135bccfc823e41dafa92aa2ecf8f7c57d92ac7c0004fb4d37c'
             '0e1bfe18320e0dbbdd9277dd65ad60fa13f4662902e35f77fa332679f16b32c9'
             'ac7bb74a3478deca01e1ea70985c3488f5c50e09736b994e826a92d92ad75e0a'
-            'e353f7b37c4fbfe7819968c023b75937e6640edb144a2f706daab9170d534bdf')
+            'e353f7b37c4fbfe7819968c023b75937e6640edb144a2f706daab9170d534bdf'
+            'dd5becb176c07c1e5b88f3699a04100e6491fa154aca09d3fcb9f2c0a4549f9b')
 
 prepare() {
   local f
@@ -45,6 +50,11 @@ prepare() {
     error "banner.txt отличается от branding/banner.txt: обновите staged-копию"
     exit 1
   fi
+  # theme.txt — не из branding/, а из profile/grub/theme/ (тема Sapphire).
+  if ! cmp -s "$startdir/../../profile/grub/theme/theme.txt" "$srcdir/theme.txt"; then
+    error "theme.txt отличается от profile/grub/theme/theme.txt: обновите staged-копию (см. scripts/build.sh, этап 2)"
+    exit 1
+  fi
 }
 
 package() {
@@ -55,4 +65,8 @@ package() {
   install -Dm644 grub-bg.jpg "$pkgdir/usr/share/xros/grub-bg.jpg"
   install -Dm644 grub-bg.png "$pkgdir/usr/share/xros/grub-bg.png"
   install -Dm644 banner.txt "$pkgdir/usr/share/xros/banner.txt"
+  # Тема GRUB: в /usr/share/xros/grub-theme/ (канон для ISO/airoots)
+  # и в /boot/grub/theme/ — оттуда её читает GRUB установленной системы.
+  install -Dm644 theme.txt "$pkgdir/usr/share/xros/grub-theme/theme.txt"
+  install -Dm644 theme.txt "$pkgdir/boot/grub/theme/theme.txt"
 }

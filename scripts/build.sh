@@ -321,6 +321,8 @@ cp "$ROOT/branding/xros-logo.png" "$ROOT/branding/xros-logo-small.png" \
    "$ROOT/branding/wallpaper.png" "$ROOT/branding/wallpaper.jpg" \
    "$ROOT/branding/grub-bg.jpg" "$ROOT/branding/grub-bg.png" \
    "$ROOT/branding/banner.txt" "$ROOT/packages/xros-branding/"
+# theme.txt — из profile/grub/theme/ (тема Sapphire, не из branding/).
+cp "$ROOT/profile/grub/theme/theme.txt" "$ROOT/packages/xros-branding/"
 # Свежесть Rust-бинарей в стейджинге проверяет prepare() PKGBUILD на шаге 6.
 cmp -s "$ROOT/src/xros-install" "$ROOT/packages/xros-installer/xros-install" \
     || die "стейджинг xros-install не совпал с src/"
