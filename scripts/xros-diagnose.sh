@@ -360,10 +360,10 @@ if grep -rI --exclude-dir=.git -E 'systemctl (enable|--global enable).*xros-upda
 else
   ok "xros-update.timer нигде не включается"
 fi
-# 13б. БД репозитория: 4 пакета.
+# 13б. БД репозитория: 6 пакетов.
 if [[ -f repo/xros/os/x86_64/xros.db.tar.gz ]]; then
   n=$(tar tzf repo/xros/os/x86_64/xros.db.tar.gz 2>/dev/null | grep -c '/$' || true)
-  if [[ "$n" -eq 5 ]]; then ok "repo DB: 5 пакетов"; else bad "repo DB: пакетов $n, ожидалось 5"; fi
+  if [[ "$n" -eq 6 ]]; then ok "repo DB: 6 пакетов"; else bad "repo DB: пакетов $n, ожидалось 6"; fi
 else
   bad "нет repo/xros/os/x86_64/xros.db.tar.gz"
 fi
@@ -1117,9 +1117,9 @@ else
   bad "XROS_GRAPHICS_PKGS: нет в packages.x86_64:$gfx_missing"
 fi
 
-# 20й. Репозиторий: 4 собранных пакета в repo/ (плюс БД — см. §13).
+# 20й. Репозиторий: 6 собранных пакетов в repo/ (плюс БД — см. §13).
 n_repo_pkg=$(ls repo/xros/os/x86_64/*.pkg.tar.zst 2>/dev/null | wc -l)
-if [[ "$n_repo_pkg" -eq 5 ]]; then ok "repo: 5 .pkg.tar.zst"; else bad "repo: пакетов $n_repo_pkg, ожидалось 5"; fi
+if [[ "$n_repo_pkg" -eq 6 ]]; then ok "repo: 6 .pkg.tar.zst"; else bad "repo: пакетов $n_repo_pkg, ожидалось 6"; fi
 
 # 20к. Безопасность: тест ЗАПУСКАЕТСЯ; пароли не попадают в логи.
 if [[ -x scripts/tests/test-installer-security.sh ]]; then
