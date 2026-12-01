@@ -109,12 +109,14 @@ jobs:
           ./scripts/xros-diagnose.sh > /tmp/diag.log 2>&1 || true
           grep -E "xros-install-gui|A-05|sha256|Итого|FAIL" /tmp/diag.log | head -40
           # Гейт (P1-8): diagnose обязан завершиться, а FAIL допустим
-          # только из-за устаревших зафиксированных хэшей пакетов —
-          # их обновляет отдельный коммит после пересборки. Любой
-          # другой FAIL останавливает публикацию бинарей.
+          # только из-за устаревших зафиксированных хэшей пакетов
+          # (их обновляет отдельный коммит после пересборки) и из-за
+          # устаревшего пакета в repo/ (его пересобирает этот же запуск,
+          # а в repo/ его кладёт следующий шаг rebuild-repo-db).
+          # Любой другой FAIL останавливает публикацию бинарей.
           grep -q '^Итого:' /tmp/diag.log || { echo "build-binaries: diagnose не завершился (нет строки Итого)" >&2; exit 1; }
-          if grep '^FAIL' /tmp/diag.log | grep -vq 'sha256 не совпадает с зафиксированным'; then
-            echo "build-binaries: diagnose нашёл FAIL помимо устаревших хэшей пакетов" >&2
+          if grep '^FAIL' /tmp/diag.log | grep -vq -e 'sha256 не совпадает с зафиксированным' -e 'устарел относительно PKGBUILD'; then
+            echo "build-binaries: diagnose нашёл FAIL помимо устаревших хэшей пакетов и устаревших пакетов в repo/" >&2
             grep '^FAIL' /tmp/diag.log >&2
             exit 1
           fi
