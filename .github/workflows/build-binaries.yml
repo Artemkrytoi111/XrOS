@@ -88,11 +88,12 @@ jobs:
           # dpk: staged-копия обновляется из src/ (как build.sh шаг 5),
           # иначе prepare() в PKGBUILD сочтёт её устаревшей.
           cp src/dpk packages/dpk/dpk
-          chown -R nobody:nobody packages/xros-cli packages/xros-installer packages/dpk
+          chown -R nobody:nobody packages/xros-cli packages/xros-installer packages/dpk packages/xros-branding
           runuser -u nobody -- env HOME=/tmp bash -c "cd packages/xros-cli && makepkg -fc --noconfirm --nodeps"
           runuser -u nobody -- env HOME=/tmp bash -c "cd packages/xros-installer && makepkg -fc --noconfirm --nodeps"
           runuser -u nobody -- env HOME=/tmp bash -c "cd packages/dpk && makepkg -fc --noconfirm --nodeps"
-          ls -la packages/xros-cli/*.pkg.tar.zst packages/xros-installer/*.pkg.tar.zst packages/dpk/*.pkg.tar.zst
+          runuser -u nobody -- env HOME=/tmp bash -c "cd packages/xros-branding && makepkg -fc --noconfirm --nodeps"
+          ls -la packages/xros-cli/*.pkg.tar.zst packages/xros-installer/*.pkg.tar.zst packages/dpk/*.pkg.tar.zst packages/xros-branding/*.pkg.tar.zst
 
       - name: Build xros-keyring (new production key)
         run: |
@@ -117,7 +118,7 @@ jobs:
             grep '^FAIL' /tmp/diag.log >&2
             exit 1
           fi
-
+        
       - name: Commit and push if changed
         run: |
           git status --porcelain
@@ -126,10 +127,11 @@ jobs:
           git add -f packages/xros-installer/xros-installer-diamond
           git add -f packages/xros-keyring/xros-keyring-*.pkg.tar.zst
           git add -f packages/dpk/dpk packages/dpk/*.pkg.tar.zst
+          git add -f packages/xros-branding/*.pkg.tar.zst
           git add -f profile/airootfs/usr/local/bin/xros profile/airootfs/usr/local/bin/xros-install-gui
           if git diff --cached --quiet; then
             echo "No changes to commit."
-          else
+          else          
             git commit -m "chore: rebuild GUI/CLI binaries and xros-keyring from current sources"
             git push
           fi
